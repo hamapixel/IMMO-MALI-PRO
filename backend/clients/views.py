@@ -140,7 +140,7 @@ def add_role(request,org_id,role,client_id):
         if not founder(org,m): raise PermissionDenied()
         c=get_client(org,m,field,client_id)
         target=object_payload(request).get("role")
-        if target not in ROLES: raise ValidationError("Relation invalide.")
+        if not isinstance(target,str) or target not in ROLES: raise ValidationError("Relation invalide.")
         target_field,_,manage=ROLES[target]
         if manage not in permission_codes(m) or (target=="landlord" and org.kind!="agency"): raise PermissionDenied()
         setattr(c,target_field,True);c.save(update_fields=[target_field])
