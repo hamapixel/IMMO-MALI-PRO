@@ -1,5 +1,5 @@
 import {afterEach,describe,expect,it,vi} from 'vitest';
-import {cleanup,render,screen,fireEvent,waitFor} from '@testing-library/react';
+import {cleanup,render,screen,fireEvent,waitFor,within} from '@testing-library/react';
 import CashPanel from './CashPanel';
 import {cashGet,cashMutate} from './cashApi';
 import type {Organization} from './organizations';
@@ -27,6 +27,38 @@ describe('P10 cashbook',()=>{
   fireEvent.change(screen.getByLabelText('Libellé / motif'),{target:{value:'Dépôt OM'}});
   fireEvent.click(screen.getByRole('button',{name:'Confirmer'}));
   await waitFor(()=>expect(cashMutate).toHaveBeenCalledWith('org/branches/1/manual/',expect.objectContaining({kind:'transfer',method:'cash',destination:'om',amount:12000})));
+ });
+ it('shows clean action labels and wide expense form with a live amount',async()=>{
+  setup();render(<CashPanel org={org}/>);
+  const actions=await screen.findByRole('group',{name:'Opérations financières'});
+  for(const label of ['Recette diverse','Transfert','Fonds initiaux','Nouvelle dépense']){
+   const button=within(actions).getByRole('button',{name:label});
+   expect(button.textContent?.trim()).toBe(label);
+   expect(button.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+  }
+  fireEvent.click(within(actions).getByRole('button',{name:'Nouvelle dépense'}));
+  const dialog=screen.getByRole('dialog',{name:'Nouvelle dépense'});
+  expect(dialog.classList.contains('premium-dialog-wide')).toBe(true);
+  expect(within(dialog).getByText('Informations financières')).toBeTruthy();
+  expect(within(dialog).getByText('Justification de l’opération')).toBeTruthy();
+  fireEvent.change(within(dialog).getByLabelText('Montant (FCFA)'),{target:{value:'25000'}});
+  expect(dialog.querySelector('.cash-amount-preview strong')?.textContent?.replace(/\s/g,'')).toBe('25000FCFA');
+  expect((within(dialog).getByRole('button',{name:'Soumettre pour validation'}) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(within(dialog).getByLabelText('Libellé / motif'),{target:{value:'Réparation'}});
+  fireEvent.click(within(dialog).getByRole('button',{name:'Soumettre pour validation'}));
+  await waitFor(()=>expect(cashMutate).toHaveBeenCalledWith('org/branches/1/manual/',expect.objectContaining({kind:'expense',amount:25000,note:'Réparation'})));
+ });
+ it('opens the other financial forms and cancels without recording',async()=>{
+  setup();render(<CashPanel org={org}/>);
+  const actions=await screen.findByRole('group',{name:'Opérations financières'});
+  for(const [label,title] of [['Recette diverse','Nouvelle recette diverse'],['Transfert','Transfert entre comptes'],['Fonds initiaux','Fonds initiaux']]){
+   fireEvent.click(within(actions).getByRole('button',{name:label}));
+   const dialog=screen.getByRole('dialog',{name:title});
+   expect(dialog.classList.contains('premium-dialog-wide')).toBe(true);
+   fireEvent.click(within(dialog).getByRole('button',{name:'Annuler'}));
+   expect(screen.queryByRole('dialog')).toBeNull();
+  }
+  expect(cashMutate).not.toHaveBeenCalled();
  });
  it('does not expose writes or reports to a viewer',async()=>{
   setup();render(<CashPanel org={{...org,permissions:['cash.view']}}/>);
