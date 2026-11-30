@@ -176,7 +176,8 @@ def receipt(request,org_id,operation_id):
     org,m,_=access(request,org_id,"receipt.print")
     o=get_op(org,m,operation_id);l=o.lease;s=l.snapshot or {};info=lease_info(l)
     sizes={"a4":"A4 portrait","a5":"A5 portrait","compact":"80mm 180mm"}
-    size=request.query_params.get("format","a5")
+    # DRF reserves ?format= for response renderer negotiation.
+    size=request.query_params.get("paper","a5")
     if size not in sizes: raise ValidationError("Format invalide.")
     logo=s.get("logo","")
     img=format_html('<img src="{}" alt="Logo">',logo) if logo.startswith(("data:image/png;base64,","data:image/jpeg;base64,")) else ""

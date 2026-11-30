@@ -27,6 +27,19 @@ describe('P09 rent payments',()=>{
   fireEvent.click(screen.getByRole('button',{name:'Cautions, avances et historique'}));
   expect(await screen.findByRole('button',{name:'Encaisser la caution'})).toBeTruthy();
  });
+ it('uses a paper parameter for all receipt sizes',async()=>{
+  setup();
+  const operation={id:8,reference:'payment-ref',lease,due_id:2,period:'2026-11-01',kind:'rent',method:'cash',amount:17500,note:'',external_reference:'',created_at:'2026-11-30T12:00:00Z',actor:'Agent',voided_at:null,void_reason:''};
+  vi.mocked(rentGet).mockImplementation(async(path)=>path.includes('summary/')?{expected:35000,paid:17500,remaining:17500,late:0}:path.includes('/operations/')?page([operation]):page([due]));
+  render(<RentPanel org={org}/>);
+  fireEvent.click(await screen.findByRole('button',{name:'Historique'}));
+  const link=await screen.findByRole('link',{name:'Justificatif'});
+  expect(link.getAttribute('href')).toContain('/receipt/?paper=a5');
+  fireEvent.change(screen.getByLabelText('Format des justificatifs'),{target:{value:'a4'}});
+  expect(link.getAttribute('href')).toContain('/receipt/?paper=a4');
+  fireEvent.change(screen.getByLabelText('Format des justificatifs'),{target:{value:'compact'}});
+  expect(link.getAttribute('href')).toContain('/receipt/?paper=compact');
+ });
  it('hides payment for read-only receipt access',async()=>{
   setup();render(<RentPanel org={{...org,is_owner:false,permissions:['receipt.print']}}/>);
   await screen.findByRole('button',{name:'Historique'});

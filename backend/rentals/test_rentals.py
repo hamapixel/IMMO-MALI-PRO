@@ -106,12 +106,20 @@ def test_scope_permissions_and_receipt(setup):
     assert a.status_code==201
     assert void(agent,org,a.json()["id"]).status_code==403
     url=base(org)+f"operations/{a.json()['id']}/receipt/"
-    res=agent.get(url+"?format=a4")
+    res=agent.get(url+"?paper=a4")
     assert res.status_code==200 and b"size:A4 portrait" in res.content
     assert b"&lt;script&gt;" in res.content and b"<script>" not in res.content
     assert "no-store" in res["Cache-Control"]
-    assert session(other).get(url).status_code==404
-    assert c.get(url+"?format=compact").status_code==200
+    assert session(other).get(url+"?paper=a4").status_code==404
+    assert session(user,False).get(url+"?paper=a4").status_code==403
+    for suffix,css in [("",b"size:A5 portrait"),("?paper=a5",b"size:A5 portrait"),("?paper=compact",b"size:80mm 180mm")]:
+        printed=c.get(url+suffix)
+        assert printed.status_code==200 and css in printed.content
+    assert c.get(url+"?paper=invalid").status_code==400
+    l.tenant.members.remove(m)
+    assert agent.get(url+"?paper=a4").status_code==404
+    assert void(c,org,a.json()["id"]).status_code==200
+    assert "ANNULÉ" in c.get(url+"?paper=a4").content.decode()
 
 def test_scheduler_and_manual_sync(setup):
     user,org,_,_,l=setup;c=session(user)
