@@ -147,3 +147,5 @@ body{background:var(--canvas);color:var(--text)}.auth-panel,.workspace-card,.wor
 .rent-summary-bar{height:8px;border-radius:12px;overflow:hidden;background:var(--line)}.rent-summary-bar>span{display:block;height:100%;background:var(--accent)}
 .rent-reminder{display:inline-flex;gap:5px;align-items:center;justify-content:center;text-decoration:none}
 @media(max-width:900px){.rent-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.rent-stats{gap:8px}.rent-stat{padding:10px}.rent-balances{grid-template-columns:1fr}.rent-tabs>*{flex:1}.rent-card-actions>*{width:100%}}
+
+.rent-fieldset{border:0;padding:0;margin:0;min-width:0}.rent-fieldset:disabled{opacity:.75}

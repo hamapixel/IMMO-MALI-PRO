@@ -1,6 +1,6 @@
 from calendar import monthrange
 from datetime import date
-from django.db.models import Sum, Q
+from django.db.models import Sum
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 from .models import RentDue, Operation

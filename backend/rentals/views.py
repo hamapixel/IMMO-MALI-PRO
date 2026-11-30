@@ -66,7 +66,7 @@ def due_data(d):
     if amount_paid is None: amount_paid=paid(d)
     rest=d.amount-amount_paid
     late=rest>0 and d.due_on<timezone.localdate()
-    return {"id":d.pk,"lease":lease_info(d.lease),"period":d.period,"due_on":d.due_on,"amount":d.amount,"paid":amount_paid,"remaining":rest,
+    return {"id":d.pk,"lease":lease_info(d.lease),"period":d.period,"due_on":d.due_on,"amount":d.amount,"paid":amount_paid,"remaining":rest,"advance_balance":totals(d.lease)["advance_balance"],
             "status":"paid" if not rest else "partial" if amount_paid else "unpaid","late":late}
 
 def operation_data(o):

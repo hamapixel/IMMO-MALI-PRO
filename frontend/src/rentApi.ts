@@ -1,7 +1,7 @@
 export type {Page} from './platform';
 export type LeaseInfo={id:number;reference:string;tenant:string;property:string;unit:string|null;phone:string;status:'active'|'ended';rent:number;deposit_planned:number;advance_planned:number};
 export type Account=LeaseInfo&{deposit_received:number;deposit_balance:number;advance_received:number;advance_balance:number};
-export type Due={id:number;lease:LeaseInfo;period:string;due_on:string;amount:number;paid:number;remaining:number;status:'paid'|'partial'|'unpaid';late:boolean};
+export type Due={id:number;lease:LeaseInfo;period:string;due_on:string;amount:number;paid:number;remaining:number;advance_balance:number;status:'paid'|'partial'|'unpaid';late:boolean};
 export type Kind='rent'|'deposit'|'advance'|'apply'|'refund_deposit'|'retain_deposit'|'refund_advance';
 export const kinds:Record<Kind,string>={rent:'Loyer',deposit:'Caution',advance:'Avance sur loyer',apply:'Imputer une avance',refund_deposit:'Restituer la caution',retain_deposit:'Retenir la caution',refund_advance:'Restituer une avance'};
 export const methods:Record<string,string>={cash:'Espèces',om:'Orange Money',moov:'Moov Money',bank:'Virement bancaire',internal:'Interne'};
