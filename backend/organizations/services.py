@@ -16,6 +16,8 @@ def provision_organization(user):
     )
     if created:
         Membership.objects.create(organization=org, user=user)
+        from properties.models import Branch
+        Branch.objects.create(organization=org, name="Siège principal", is_main=True)
         for name, codes in PRESETS.items():
             role = Role.objects.create(organization=org, name=name)
             role.permissions.set(Permission.objects.filter(code__in=codes))
