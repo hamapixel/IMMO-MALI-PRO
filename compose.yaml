@@ -4,6 +4,8 @@ x-backend: &backend
   environment:
     DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Copy .env.example to .env}
     DJANGO_DEBUG: "1"
+    MFA_MASTER_KEY: ${MFA_MASTER_KEY:-${DJANGO_SECRET_KEY}}
+    PUBLIC_APP_URL: http://localhost:${IMMO_PORT:-8040}
     POSTGRES_DB: ${POSTGRES_DB:-immo_mali}
     POSTGRES_USER: ${POSTGRES_USER:-immo}
     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Configure POSTGRES_PASSWORD in .env}
