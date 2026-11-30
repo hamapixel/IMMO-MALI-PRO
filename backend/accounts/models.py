@@ -25,4 +25,4 @@ class User(AbstractUser):
 
     @property
     def requires_mfa(self):
-        return self.is_superuser or self.is_staff or self.account_type in {"agency", "owner"} or self.mfa_enabled
+        return self.is_superuser or self.is_staff or self.account_type in {"agency", "owner"} or self.mfa_enabled or (self.pk is not None and self.organization_memberships.filter(active=True, organization__active=True).exists())

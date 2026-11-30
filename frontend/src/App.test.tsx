@@ -4,6 +4,7 @@ import App from './App';
 import { post, session } from './auth';
 
 vi.mock('./auth',()=>({session:vi.fn(),post:vi.fn()}));
+vi.mock('./organizations',()=>({getOrganizations:vi.fn().mockResolvedValue([])}));
 afterEach(()=>{cleanup();vi.resetAllMocks();});
 describe('authentication',()=>{
  it('shows a compact login and password toggle',async()=>{

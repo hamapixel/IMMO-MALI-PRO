@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import Workspace from './Workspace';
 import { ArrowLeft, Building2, Eye, EyeOff, LockKeyhole, ShieldCheck } from 'lucide-react';
 import { session, post, type AuthState, type AccountType } from './auth';
 
@@ -45,6 +46,9 @@ export default function AuthPage(){
  function signOut(){void run(async()=>{accept(await post<AuthState>('logout/',{}));setCodes([]);navigate('login');});}
  const passwordField=<label className="auth-field">Mot de passe<div className="password-wrap"><input type={visible?'text':'password'} required value={password} onChange={e=>setPassword(e.target.value)} autoComplete={page==='login'?'current-password':'new-password'} minLength={page==='login'?1:12} maxLength={128}/><button type="button" className="eye" aria-label={visible?'Masquer le mot de passe':'Afficher le mot de passe'} onClick={()=>setVisible(v=>!v)}>{visible?<EyeOff size={19}/>:<Eye size={19}/>}</button></div></label>;
  const challenge=state.state==='mfa'||state.state==='enroll';
+ if(!loading&&state.state==='authenticated'&&page!=='reset'&&codes.length===0&&state.user.account_type!=='superadmin'){
+   return <Workspace user={state.user} onLogout={signOut} busy={busy} error={error} onReauthenticate={()=>{setCodes([]);setState({state:'anonymous'});navigate('login');setMessage('Invitation acceptée. Reconnectez-vous pour activer votre accès professionnel.');}}/>;
+ }
  return <main className="auth-shell">
    <section className="auth-panel">
     <aside className="auth-visual"><img src="/logo.svg" width="72" height="72" alt=""/><p className="auth-kicker">UNE SOLUTION BTDIGIT</p><h1>L’immobilier,<br/>autrement.</h1><p>Votre patrimoine, vos loyers et vos clients. Un espace de travail conçu pour le Mali.</p><Building2 className="auth-building" size={96} strokeWidth={1}/></aside>
