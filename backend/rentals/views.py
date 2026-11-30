@@ -1,3 +1,5 @@
+from datetime import date
+import re
 from django.db import IntegrityError, transaction
 from django.db.models import Q, Sum, F, Value, BigIntegerField
 from django.db.models.functions import Coalesce
@@ -85,11 +87,26 @@ def lease_list(request,org_id):
     org,m,_=access(request,org_id)
     return page(request,search_leases(request,scoped(org,m)).order_by("-created_at","id"),lease_data)
 
+def filter_dates(request,qs):
+    """Inclusive contractual due dates; never a payment date or historical balance filter."""
+    start=request.query_params.get("start","")
+    end=request.query_params.get("end","")
+    if not start and not end: return qs
+    try:
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}",start) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}",end):
+            raise ValueError()
+        first,last=date.fromisoformat(start),date.fromisoformat(end)
+        if first>last: raise ValueError()
+    except ValueError:
+        raise ValidationError("Choisissez une période valide avec une date de début et une date de fin.")
+    return qs.filter(due_on__range=(first,last))
+
 @never_cache
 @api_view(["GET"])
 def dues(request,org_id):
     org,m,_=access(request,org_id)
     qs=with_paid(RentDue.objects.filter(lease__in=search_leases(request,scoped(org,m))).select_related("lease__tenant","lease__property","lease__unit"))
+    qs=filter_dates(request,qs)
     state=request.query_params.get("status","")
     if state=="paid": qs=qs.filter(paid_total=F("amount"))
     elif state=="partial": qs=qs.filter(paid_total__gt=0,paid_total__lt=F("amount"))
@@ -102,8 +119,8 @@ def dues(request,org_id):
 @api_view(["GET"])
 def summary(request,org_id):
     org,m,_=access(request,org_id)
-    qs=with_paid(RentDue.objects.filter(lease__in=scoped(org,m)))
-    # Total of generated periods, including credits applied; not a cash-flow report.
+    qs=with_paid(filter_dates(request,RentDue.objects.filter(lease__in=search_leases(request,scoped(org,m)))))
+    # Current settlement of matching due dates; not a cash-flow or as-of report.
     aggregate=qs.aggregate(expected=Sum("amount"),paid=Sum("paid_total"))
     expected=aggregate["expected"] or 0
     settled=aggregate["paid"] or 0

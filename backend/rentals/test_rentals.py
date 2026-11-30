@@ -129,3 +129,37 @@ def test_scheduler_and_manual_sync(setup):
     generate_monthly.run()
     assert l.rent_dues.count()==1
     assert c.post(base(org)+f"leases/{l.pk}/sync/",{},format="json").json()["generated"]==0
+
+def test_period_filters_match_summary_and_dues(setup):
+    user,org,other,_,l=setup;c=session(user)
+    l.rent_dues.all().delete()
+    first=RentDue.objects.create(lease=l,period=date(2024,1,1),due_on=date(2024,1,31),amount=35000)
+    second=RentDue.objects.create(lease=l,period=date(2024,2,1),due_on=date(2024,2,29),amount=35000)
+    assert op(c,org,l,"rent",17500,due_id=second.pk).status_code==201
+    query="?start=2024-02-01&end=2024-02-29"
+    assert c.get(base(org)+"dues/"+query).json()["items"][0]["id"]==second.pk
+    assert c.get(base(org)+"dues/"+query).json()["count"]==1
+    assert c.get(base(org)+"summary/"+query).json()=={"expected":35000,"paid":17500,"remaining":17500,"late":17500}
+    assert c.get(base(org)+"summary/?start=2024-01-01&end=2024-12-31").json()["expected"]==70000
+    assert c.get(base(org)+"dues/?start=2024-01-31&end=2024-01-31").json()["items"][0]["id"]==first.pk
+    assert c.get(base(org)+"summary/"+query+"&q=inexistant").json()=={"expected":0,"paid":0,"remaining":0,"late":0}
+    assert session(other).get(base(org)+"summary/"+query).status_code==404
+    for suffix in ("?start=2024-02-01","?start=2024-02-30&end=2024-03-01","?start=2024-03-01&end=2024-02-01"):
+        assert c.get(base(org)+"dues/"+suffix).status_code==400
+        assert c.get(base(org)+"summary/"+suffix).status_code==400
+
+def test_account_breakdown_excludes_voids_and_is_not_period_filtered(setup):
+    user,org,_,_,l=setup;c=session(user);due=l.rent_dues.get()
+    assert op(c,org,l,"deposit",17500).status_code==201
+    assert op(c,org,l,"advance",70000).status_code==201
+    assert op(c,org,l,"apply",17500,due_id=due.pk).status_code==201
+    assert op(c,org,l,"refund_advance",10000,note="Restitution").status_code==201
+    extra=op(c,org,l,"advance",5000)
+    assert extra.status_code==201
+    assert void(c,org,extra.json()["id"]).status_code==200
+    a=c.get(base(org)+"leases/?start=2024-01-01&end=2024-01-31").json()["items"][0]
+    assert a["deposit_remaining"]==17500 and a["deposit_received"]==17500
+    assert a["advance_received"]==70000 and a["advance_applied"]==17500
+    assert a["advance_refunded"]==10000 and a["advance_balance"]==42500
+    l.status="ended";l.closed_on=timezone.localdate();l.save()
+    assert c.get(base(org)+"leases/").json()["items"][0]["deposit_remaining"]==0

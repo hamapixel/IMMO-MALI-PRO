@@ -8,3 +8,5 @@
 - Tests : génération/idempotence, mois court, échéances, paiements partiels, solde, cautions et avances, annulations dépendantes, isolation, MFA, reçu, tâche planifiée et UI.
 
 - Impression : le paramètre `paper=a4|a5|compact` sélectionne le papier (A5 par défaut). Ne pas employer `format`, réservé à la négociation de rendu DRF. Tests des trois formats, valeur invalide, MFA, retrait d'affectation, isolation et reçu annulé.
+
+- Finition : filtres mois, année ou dates inclusives (date d'échéance) appliqués à la liste et aux indicateurs ; recherche également commune, statut limité à la liste. Montants réglés actuels, pas de reconstitution de solde à une date passée. Les cautions et avances restent des soldes cumulés actuels par bail, sans filtre temporel. Reste de caution = prévu − reçu non annulé pour un bail actif, zéro après clôture ; avances reçues, imputées, restituées et disponibles excluent les opérations annulées. Taux = réglé / attendu (non applicable si aucune échéance) et impayés nuls sans alerte rouge. Icônes d'action, filtres responsive. Aucune migration.

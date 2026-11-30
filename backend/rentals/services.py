@@ -41,7 +41,9 @@ def totals(lease,exclude=None):
     sums={x["kind"]:x["total"] for x in qs.values("kind").annotate(total=Sum("amount"))}
     n=lambda k:sums.get(k,0)
     return {"deposit_received":n("deposit"),"deposit_balance":n("deposit")-n("refund_deposit")-n("retain_deposit"),
-            "advance_received":n("advance"),"advance_balance":n("advance")-n("apply")-n("refund_advance")}
+            "deposit_remaining":max(0,lease.deposit_xof-n("deposit")) if lease.status=="active" else 0,
+            "advance_received":n("advance"),"advance_applied":n("apply"),"advance_refunded":n("refund_advance"),
+            "advance_balance":n("advance")-n("apply")-n("refund_advance")}
 
 def paid(due,exclude=None):
     qs=due.operations.filter(voided_at__isnull=True)

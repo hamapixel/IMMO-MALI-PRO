@@ -149,3 +149,12 @@ body{background:var(--canvas);color:var(--text)}.auth-panel,.workspace-card,.wor
 @media(max-width:900px){.rent-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.rent-stats{gap:8px}.rent-stat{padding:10px}.rent-balances{grid-template-columns:1fr}.rent-tabs>*{flex:1}.rent-card-actions>*{width:100%}}
 
 .rent-fieldset{border:0;padding:0;margin:0;min-width:0}.rent-fieldset:disabled{opacity:.75}
+
+/* P09 — finition des filtres et du détail des soldes */
+.rent-period-panel{border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:14px;margin-bottom:14px;display:grid;gap:10px}
+.rent-period-heading{display:flex;align-items:center;gap:10px}.rent-period-heading>svg,.rent-account-note>svg,.rent-account-section h4>svg{color:var(--accent);flex-shrink:0}.rent-period-heading p{margin:3px 0 0}
+.rent-period-form{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}.rent-period-form>.auth-field{flex:1 1 155px;max-width:280px;min-width:0;margin:0}.rent-period-form input,.rent-period-form select{width:100%;min-width:0}.rent-filter-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.rent-filter-actions button,.rent-card-actions button,.rent-quick button,.rent-operation button,.rent-page .estate-footer button{display:inline-flex;align-items:center;justify-content:center;gap:7px}.rent-card-actions svg,.rent-filter-actions svg{flex-shrink:0}
+.rent-recovery{display:flex;align-items:center;justify-content:space-between;gap:10px}.rent-recovery-rate,.rent-stat[data-clear=true] strong{color:var(--accent)}.rent-stat[data-late=true] svg{color:#b96868}
+.rent-account-note{display:flex;align-items:center;gap:8px;margin:10px 0}.rent-account-section{display:grid;gap:7px}.rent-account-section h4{margin:0;display:flex;align-items:center;gap:6px;font-size:13px}.rent-balances .rent-balance-focus{background:var(--soft);border:1px solid var(--line)}.rent-balance-focus strong{color:var(--brand)}.rent-wide{grid-column:1/-1}
+@media(max-width:600px){.rent-period-form>.auth-field{flex:1 1 100%;max-width:none}.rent-filter-actions{width:100%}.rent-filter-actions>button{flex:1}.rent-account-section .rent-balances{grid-template-columns:repeat(2,minmax(0,1fr))}.rent-account-section .rent-balances>div{padding:8px}.rent-quick button{gap:3px}}
