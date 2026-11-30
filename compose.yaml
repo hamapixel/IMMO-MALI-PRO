@@ -59,10 +59,11 @@ services:
     environment:
       API_PROXY_TARGET: http://backend:8000
       CHOKIDAR_USEPOLLING: "true"
+    # Dependencies are installed once in the Docker image; bind only editable UI sources.
     volumes:
-      - ./frontend:/app
-      - frontend_modules:/app/node_modules
-    command: sh -c "npm ci --no-audit --no-fund && exec npm run dev -- --host 0.0.0.0"
+      - ./frontend/src:/app/src
+      - ./frontend/public:/app/public
+    command: ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173/').then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"]
       interval: 5s
@@ -76,4 +77,3 @@ services:
         condition: service_healthy
 volumes:
   pgdata:
-  frontend_modules:

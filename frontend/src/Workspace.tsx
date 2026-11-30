@@ -8,11 +8,12 @@ import { checkHealth } from './api';
 import PlatformPanel, {type AdminTab} from './PlatformPanel';
 import DossierPanel from './DossierPanel';
 import MyPlanPanel from './MyPlanPanel';
+import PropertyPanel from './PropertyPanel';
 
-type Tab=AdminTab|'roles'|'staff'|'invitations'|'audit'|'join'|'sync'|'dossier'|'my-plan';
-const labels:Record<Tab,string>={home:'Accueil',roles:'Rôles et permissions',staff:'Personnel',invitations:'Invitations',audit:'Journal d’audit',join:'Rejoindre une organisation',profile:'Mon profil',sync:'Connexion et synchronisation',agencies:'Agences immobilières',owners:'Propriétaires indépendants',verification:'Vérifications','platform-users':'Utilisateurs',plans:'Abonnements','platform-audit':'Audit plateforme',dossier:'Dossier administratif','my-plan':'Mon abonnement'};
-const icons:Record<Tab,LucideIcon>={home:LayoutDashboard,roles:ShieldCheck,staff:Users,invitations:MailPlus,audit:History,join:Link2,profile:UserRound,sync:RefreshCw,agencies:Building2,owners:House,verification:FileCheck,'platform-users':Users,plans:CreditCard,'platform-audit':History,dossier:FileCheck,'my-plan':CreditCard};
-const auditLabels:Record<string,string>={'organization.created':'Organisation créée','role.created':'Rôle créé','role.updated':'Rôle modifié','membership.updated':'Accès employé modifié','invitation.created':'Invitation créée','invitation.accepted':'Invitation acceptée','invitation.revoked':'Invitation révoquée'};
+type Tab=AdminTab|'roles'|'staff'|'invitations'|'audit'|'join'|'sync'|'dossier'|'my-plan'|'properties'|'branches';
+const labels:Record<Tab,string>={home:'Accueil',roles:'Rôles et permissions',staff:'Personnel',invitations:'Invitations',audit:'Journal d’audit',join:'Rejoindre une organisation',profile:'Mon profil',sync:'Connexion et synchronisation',agencies:'Agences immobilières',owners:'Propriétaires indépendants',verification:'Vérifications','platform-users':'Utilisateurs',plans:'Abonnements','platform-audit':'Audit plateforme',dossier:'Dossier administratif','my-plan':'Mon abonnement',properties:'Patrimoine immobilier',branches:'Agences et succursales'};
+const icons:Record<Tab,LucideIcon>={home:LayoutDashboard,roles:ShieldCheck,staff:Users,invitations:MailPlus,audit:History,join:Link2,profile:UserRound,sync:RefreshCw,agencies:Building2,owners:House,verification:FileCheck,'platform-users':Users,plans:CreditCard,'platform-audit':History,dossier:FileCheck,'my-plan':CreditCard,properties:House,branches:Building2};
+const auditLabels:Record<string,string>={'organization.created':'Organisation créée','role.created':'Rôle créé','role.updated':'Rôle modifié','membership.updated':'Accès employé modifié','invitation.created':'Invitation créée','invitation.accepted':'Invitation acceptée','invitation.revoked':'Invitation révoquée','branch.created':'Succursale créée','branch.updated':'Succursale modifiée','property.created':'Bien créé','property.updated':'Bien modifié','property.assignment':'Affectations modifiées','unit.created':'Logement créé','unit.updated':'Logement modifié','property.photo_added':'Photo ajoutée','property.photo_removed':'Photo retirée'};
 function toggle<T>(values:T[],v:T){return values.includes(v)?values.filter(x=>x!==v):[...values,v];}
 function FilteredList<T>({items,searchText,renderItem,label}:{items:T[];searchText:(item:T)=>string;renderItem:(item:T)=>ReactNode;label:string}){
  const [query,setQuery]=useState('');const [page,setPage]=useState(1);const size=8;
@@ -56,7 +57,8 @@ export default function Workspace({user,onLogout,onReauthenticate,busy,error}:{u
  const [syncBusy,setSyncBusy]=useState(false);
  const [syncStatus,setSyncStatus]=useState('');
  const admin=user.account_type==='superadmin';
- const nav:Tab[]=admin?['home','agencies','owners','platform-users','verification','plans','platform-audit','profile','sync']:org?.is_owner?['home','dossier','my-plan','roles','staff','invitations','audit','join','profile','sync']:['home','join','profile','sync'];
+ const hasProperty=!!org?.permissions.some(p=>p==='property.view'||p==='property.create'||p==='property.update');
+ const nav:Tab[]=admin?['home','agencies','owners','platform-users','verification','plans','platform-audit','profile','sync']:org?.is_owner?['home',...(hasProperty?['properties'] as Tab[]:[]),'branches','dossier','my-plan','roles','staff','invitations','audit','join','profile','sync']:['home',...(hasProperty?['properties'] as Tab[]:[]),'join','profile','sync'];
  useEffect(()=>{let active=true;if(tab==='sync')void readServerContact().then(v=>{if(active)setLastContact(v);});return()=>{active=false;};},[tab]);
  async function verifyConnection(){setSyncBusy(true);setSyncStatus('');try{if(!await checkHealth())throw new Error();await recordServerContact();setLastContact(new Date().toISOString());setSyncStatus('Serveur disponible. Aucune opération métier en attente.');}catch{setSyncStatus('Serveur inaccessible. Réessayez lorsque la connexion est disponible.');}finally{setSyncBusy(false);}}
 
@@ -112,6 +114,7 @@ export default function Workspace({user,onLogout,onReauthenticate,busy,error}:{u
    {admin&&tab!=='sync'&&<PlatformPanel tab={tab as AdminTab} onPasswordChanged={()=>location.reload()} onProfileUpdated={()=>location.reload()}/>}
    {org?.is_owner&&!admin&&tab==='dossier'&&<DossierPanel key={org.id} orgId={org.id}/>}
    {org?.is_owner&&!admin&&tab==='my-plan'&&<MyPlanPanel key={org.id} orgId={org.id}/>}
+   {org&&!admin&&(tab==='properties'||tab==='branches')&&<PropertyPanel key={org.id+'-'+tab} org={org} tab={tab}/>}
    {tab==='sync'&&<section className="workspace-card"><h2>Connexion au serveur</h2><p className="workspace-muted">Dernier contact enregistré sur cet appareil : {lastContact?new Date(lastContact).toLocaleString('fr-FR'):'Non enregistré'}</p><p className="workspace-muted">Le stockage local ne contient aucune donnée métier privée dans cette phase. La synchronisation des opérations sera ajoutée avec les modules immobiliers.</p><button type="button" className="workspace-button mt-3" disabled={syncBusy} onClick={()=>void verifyConnection()}>{syncBusy?'Vérification…':'Vérifier la connexion'}</button>{syncStatus&&<p role="status" className="workspace-muted mt-3">{syncStatus}</p>}</section>}
   </>}
  </main>{confirmation&&<Modal title={confirmation.title} onClose={()=>setConfirmation(null)}><p>{confirmation.description}</p><div className="dialog-actions"><button type="button" className="workspace-button" onClick={()=>setConfirmation(null)}>Annuler</button><button type="button" className="danger-button" onClick={()=>{const action=confirmation.action;setConfirmation(null);action();}}>Confirmer</button></div></Modal>}</div>;
