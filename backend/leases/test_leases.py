@@ -116,3 +116,33 @@ def test_owner_and_cross_tenant_selection(setup):
     assert c.post(base(outside),body(home,t),format="json").status_code==404
     a=create(c,outside,home,own)
     assert c.post(base(outside)+str(a["id"])+"/transition/",{"action":"activate"},format="json").status_code==200
+
+def test_formatted_clauses_and_atomic_logo_copy(setup):
+    user,org,other,outside,p,tenant,_=setup;c=session(user)
+    import json
+    # Signature-only fixture; full image decoding remains a production hardening task.
+    raw=b"\xff\xd8\xff"+b"test-image"+b"\xff\xd9"
+    clauses="#!immo-clauses-v1\n# Article 1\n**Loyer** __échéance__ <script>alert(1)</script>\n1. Exemple"
+    path=base(org)+"templates/"
+    with patch("leases.views.rate_allowed",return_value=True):
+        r=c.post(path,{"payload":json.dumps({"name":"Avec logo","clauses":clauses}),"file":SimpleUploadedFile("logo.jpg",raw,content_type="image/jpeg")},format="multipart")
+        assert r.status_code==201,r.json()
+        bad=c.post(path,{"payload":json.dumps({"name":"Invalide"}),"file":SimpleUploadedFile("logo.svg",b"<svg>unsafe</svg>")},format="multipart")
+        assert bad.status_code==400
+        assert not org.contract_templates.filter(name="Invalide").exists()
+    source=r.json()["id"]
+    assert c.get(path+str(source)+"/").json()["logo"].startswith("data:image/jpeg;base64,")
+    assert session(other).get(path+str(source)+"/").status_code==404
+    copy=c.post(path,{"name":"Copie","clauses":clauses,"copy_logo_from":source},format="json")
+    assert copy.status_code==201 and copy.json()["has_logo"]
+    assert session(other).post(base(outside)+"templates/",{"name":"Interdit","copy_logo_from":source},format="json").status_code==404
+    a=create(c,org,p,tenant,template_id=copy.json()["id"])
+    url=base(org)+str(a["id"])+"/"
+    assert c.post(url+"transition/",{"action":"activate"},format="json").status_code==200
+    out=c.get(url+"print/").content.decode()
+    assert "<h3>Article 1</h3>" in out and "<strong>Loyer</strong>" in out and "<u>échéance</u>" in out
+    assert "&lt;script&gt;" in out and "<script>" not in out
+    assert "data:image/jpeg;base64," in out
+    assert c.patch(path+str(source)+"/",{"remove_logo":True},format="json").status_code==200
+    assert not org.contract_templates.get(pk=source).logo
+    assert org.contract_templates.get(pk=copy.json()["id"]).logo

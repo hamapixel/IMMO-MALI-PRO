@@ -28,6 +28,29 @@ describe('P08 leases',()=>{
   fireEvent.click(screen.getByRole('button',{name:'Enregistrer'}));
   await waitFor(()=>expect(leaseMutate).toHaveBeenCalledWith('org/templates/',expect.objectContaining({name:'Standard'}),'POST'));
  });
+ it('loads a predefined model and previews formatted clauses before saving',async()=>{
+  vi.mocked(leaseGet).mockResolvedValue(page([]));vi.mocked(leaseMutate).mockResolvedValue({});
+  render(<LeasePanel org={org}/>);
+  fireEvent.click(screen.getByRole('button',{name:'Modèles de contrats'}));
+  fireEvent.click(screen.getByRole('button',{name:'Nouveau modèle'}));
+  fireEvent.change(screen.getByLabelText('Modèle proposé'),{target:{value:'commerce'}});
+  fireEvent.click(screen.getByRole('button',{name:'Utiliser ce modèle'}));
+  expect((screen.getByLabelText('Nom du modèle') as HTMLInputElement).value).toBe('Location commerciale');
+  fireEvent.click(screen.getByRole('button',{name:'Aperçu A4'}));
+  expect(screen.getByRole('region',{name:'Aperçu A4'}).textContent).toContain('Article 1');
+  fireEvent.click(screen.getByRole('button',{name:'Enregistrer'}));
+  await waitFor(()=>expect(leaseMutate).toHaveBeenCalledWith('org/templates/',expect.objectContaining({clauses:expect.stringContaining('#!immo-clauses-v1')}),'POST'));
+ });
+ it('duplicates a template without editing the original',async()=>{
+  vi.mocked(leaseGet).mockResolvedValue(page([{id:1,name:'Standard',header:'Adresse',clauses:'Clause originale',active:true,has_logo:false}]));
+  vi.mocked(leaseMutate).mockResolvedValue({});
+  render(<LeasePanel org={org}/>);
+  fireEvent.click(screen.getByRole('button',{name:'Modèles de contrats'}));
+  fireEvent.click(await screen.findByRole('button',{name:'Dupliquer'}));
+  expect((screen.getByLabelText('Nom du modèle') as HTMLInputElement).value).toContain('copie');
+  fireEvent.click(screen.getByRole('button',{name:'Enregistrer'}));
+  await waitFor(()=>expect(leaseMutate).toHaveBeenCalledWith('org/templates/',expect.objectContaining({clauses:'Clause originale'}),'POST'));
+ });
  it('does not show new lease to a validation-only collaborator',()=>{
   vi.mocked(leaseGet).mockResolvedValue(page([]));
   render(<LeasePanel org={{...org,is_owner:false,permissions:['lease.validate','property.view','tenant.view']}}/>);

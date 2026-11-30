@@ -124,3 +124,14 @@ body{background:var(--canvas);color:var(--text)}.auth-panel,.workspace-card,.wor
 
 /* P08 — baux et modèles */
 .lease-tabs{margin-bottom:16px}.lease-tabs button[aria-pressed=true]{background:var(--soft);color:var(--brand);border-color:var(--accent)}.lease-picker-results{display:grid;gap:5px;max-height:155px;overflow:auto;scrollbar-width:none}.lease-picker-results::-webkit-scrollbar{display:none}.lease-clauses{min-height:180px!important}.lease-page .client-picker{background:var(--canvas)}.lease-page .client-picker-row{background:var(--surface)}.lease-page .client-picker-row[aria-pressed=true]{background:var(--soft)}.lease-page .client-badge[data-state=cancelled]{background:var(--canvas);color:var(--muted)}
+
+/* P08 — bibliothèque de contrats, éditeur et aperçu */
+.template-editor-top,.template-preview-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.template-format-toolbar{display:flex;gap:6px;flex-wrap:wrap;padding:8px;background:var(--canvas);border-radius:10px}
+.template-format-toolbar button{display:inline-flex;align-items:center;gap:5px;min-height:36px}.template-format-toolbar svg{color:var(--accent)}
+.template-clause-input{min-height:310px!important;line-height:1.6;font-size:13px}
+.template-logo-section{display:grid;gap:9px;border-top:1px solid var(--line);padding-top:10px}.template-logo-preview{max-height:85px;max-width:180px;object-fit:contain;background:white;border:1px solid var(--line);padding:6px;border-radius:8px}
+.template-preview{background:var(--canvas);border:1px solid var(--line);padding:14px;border-radius:13px;display:grid;gap:12px}
+.template-paper{width:min(100%,794px);min-height:min(1123px,115vw);margin:auto;padding:clamp(16px,4vw,52px);background:#fff;color:#172b26;font:14px/1.55 system-ui,sans-serif;box-shadow:0 4px 20px #0002;overflow-wrap:anywhere}
+.premium-dialog .template-paper h3{font-size:24px;color:#103d35;margin:16px 0 6px}.template-paper h4{font-size:15px;border-bottom:1px solid #ddd;padding-bottom:4px;margin:14px 0 5px;color:#172b26}.premium-dialog .template-paper p{white-space:pre-wrap;font-size:13px;color:#172b26;margin:5px 0}.template-paper header{display:flex;align-items:center;gap:16px;border-bottom:2px solid #103d35;padding-bottom:14px}.template-paper header img{max-width:110px;max-height:85px;object-fit:contain}.template-paper strong,.template-paper u{color:#172b26}.template-signatures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.template-signatures span{border:1px solid #bbb;padding:8px;min-height:72px;font-size:12px}
+@media(max-width:600px){.template-editor-top>.workspace-button{width:100%;justify-content:center}.template-format-toolbar button{flex:1 1 40%;justify-content:center}.template-clause-input{min-height:230px!important}.template-preview{padding:7px}.template-paper{min-height:0;padding:14px}.template-paper header img{max-width:72px}.template-signatures span{font-size:10px;padding:4px}}

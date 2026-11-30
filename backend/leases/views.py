@@ -1,4 +1,6 @@
 import base64
+import json
+from .clause_format import render_clauses
 from django.db import transaction
 from django.db.models import Q
 from django.http import HttpResponse
@@ -37,6 +39,8 @@ class TemplateInput(serializers.Serializer):
     header=serializers.CharField(max_length=250,allow_blank=True,required=False)
     clauses=serializers.CharField(max_length=10000,allow_blank=True,required=False)
     active=serializers.BooleanField(required=False)
+    copy_logo_from=serializers.IntegerField(min_value=1,max_value=2**63-1,required=False)
+    remove_logo=serializers.BooleanField(required=False)
 
 def access(request,org_id,write=False,validate=False,lock=False):
     org,m=checked(request,org_id,lock=lock)
@@ -218,6 +222,43 @@ def choices(request,org_id,kind):
         return page(request,qs.order_by("name","id"),lambda p:{"id":p.pk,"name":p.name,"container":p.container,"status":p.status,"rent_xof":p.rent_xof,"city":p.city,"reference":str(p.reference)})
     raise NotFound()
 
+def logo_value(f):
+    if not f or not 12<=f.size<=256*1024:
+        raise ValidationError("Logo JPEG ou PNG de 256 Kio maximum.")
+    raw=f.read(256*1024+1)
+    mime="image/png" if raw.startswith(b"\x89PNG\r\n\x1a\n") and raw.endswith(b"IEND\xaeB`\x82") else "image/jpeg" if raw.startswith(b"\xff\xd8\xff") and raw.endswith(b"\xff\xd9") else None
+    if not mime or len(raw)>256*1024: raise ValidationError("Logo JPEG ou PNG requis.")
+    return "data:"+mime+";base64,"+base64.b64encode(raw).decode("ascii")
+
+
+def template_payload(request,org,partial=False):
+    # Multipart carries JSON separately from the binary image; no global request limit change.
+    if request.content_type.startswith("multipart/form-data"):
+        try:
+            raw=json.loads(request.data.get("payload",""))
+        except (ValueError,TypeError):
+            raise ValidationError("Données du modèle invalides.")
+        if not isinstance(raw,dict): raise ValidationError("Données du modèle invalides.")
+    else:
+        raw=object_payload(request)
+    serializer=TemplateInput(data=raw,partial=partial)
+    serializer.is_valid(raise_exception=True)
+    data=dict(serializer.validated_data)
+    source=data.pop("copy_logo_from",None)
+    remove=data.pop("remove_logo",False)
+    f=request.FILES.get("file")
+    if sum([bool(source),bool(remove),bool(f)])>1: raise ValidationError("Choisissez une seule action pour le logo.")
+    if source is not None:
+        if partial: raise ValidationError("Duplication réservée à la création.")
+        data["logo"]=template_for(org,source,False).logo
+    elif remove:
+        data["logo"]=""
+    elif f:
+        if not rate_allowed(request,"lease-logo",str(request.user.pk),limit=20,window=3600):
+            raise ValidationError("Trop de tentatives d’envoi de logo.")
+        data["logo"]=logo_value(f)
+    return data
+
 @never_cache
 @api_view(["GET","POST"])
 def templates(request,org_id):
@@ -230,18 +271,23 @@ def templates(request,org_id):
     with transaction.atomic():
         org,m=access(request,org_id,write=True,lock=True)
         if not founder(org,m): raise PermissionDenied()
-        ensure_capacity(org,"max_templates");d=parse(TemplateInput,request)
+        ensure_capacity(org,"max_templates");d=template_payload(request,org)
         if org.contract_templates.filter(name__iexact=d["name"]).exists(): raise ValidationError("Nom de modèle déjà utilisé.")
         t=ContractTemplate.objects.create(organization=org,**d);audit(org,request.user,"lease.template_created",t.pk)
     return Response(template_data(t),status=201)
 
 @never_cache
-@api_view(["PATCH"])
+@api_view(["GET","PATCH"])
 def template_detail(request,org_id,template_id):
+    if request.method=="GET":
+        org,m=access(request,org_id)
+        if not founder(org,m): raise PermissionDenied()
+        t=template_for(org,template_id,False)
+        return Response({**template_data(t),"logo":t.logo})
     with transaction.atomic():
         org,m=access(request,org_id,write=True,lock=True)
         if not founder(org,m): raise PermissionDenied()
-        t=template_for(org,template_id,False);d=parse(TemplateInput,request,True)
+        t=template_for(org,template_id,False);d=template_payload(request,org,True)
         if "name" in d and org.contract_templates.exclude(pk=t.pk).filter(name__iexact=d["name"]).exists(): raise ValidationError("Nom de modèle déjà utilisé.")
         for k,v in d.items(): setattr(t,k,v)
         t.save();audit(org,request.user,"lease.template_updated",t.pk)
@@ -257,10 +303,7 @@ def logo(request,org_id,template_id):
         if not rate_allowed(request,"lease-logo",str(request.user.pk),limit=20,window=3600): return Response({"detail":"Trop de tentatives."},status=429)
         f=request.FILES.get("file")
         if not f or not 12<=f.size<=256*1024: raise ValidationError("Logo JPEG ou PNG de 256 Kio maximum.")
-        raw=f.read(256*1024+1)
-        mime="image/png" if raw.startswith(b"\x89PNG\r\n\x1a\n") and raw.endswith(b"IEND\xaeB`\x82") else "image/jpeg" if raw.startswith(b"\xff\xd8\xff") and raw.endswith(b"\xff\xd9") else None
-        if not mime or len(raw)>256*1024: raise ValidationError("Logo JPEG ou PNG requis.")
-        value="data:"+mime+";base64,"+base64.b64encode(raw).decode("ascii")
+        value=logo_value(f)
     with transaction.atomic():
         org,m=access(request,org_id,write=True,lock=True)
         if not founder(org,m): raise PermissionDenied()
@@ -277,9 +320,9 @@ def print_contract(request,org_id,lease_id):
     def amount(n): return f"{n:,}".replace(","," ")+" FCFA"
     def date(d): return d.strftime("%d/%m/%Y") if d else "Durée indéterminée"
     html=format_html("""<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Contrat de location {}</title><style>
-    @page {{size:A4 portrait;margin:18mm}} *{{box-sizing:border-box}} body{{font:14px system-ui,sans-serif;color:#172b26;margin:24px auto;max-width:780px;padding:20px}} header{{display:flex;align-items:center;gap:20px;border-bottom:2px solid #103d35;padding-bottom:16px}} .logo{{max-width:110px;max-height:85px;object-fit:contain}} h1{{font-size:24px;color:#103d35}} h2{{font-size:17px;border-bottom:1px solid #ddd;padding-bottom:5px}} p{{line-height:1.55;overflow-wrap:anywhere}} .text{{white-space:pre-wrap}} .signatures{{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;break-inside:avoid}} .signatures div{{border:1px solid #999;min-height:95px;padding:10px}} .note{{background:#eee;padding:10px}} @media print{{body{{margin:0;padding:0;max-width:none}}.note{{display:none}}}}
-    </style></head><body><p class="note">Imprimer ou enregistrer en PDF : Ctrl+P (ou menu Imprimer du navigateur), format A4.</p><header>{}<div><strong>{}</strong><p>{}</p></div></header><h1>Contrat de location</h1><p>Référence : {} · Statut : {}</p><h2>1. Parties et bien loué</h2><p>Bailleur : {}<br>Locataire : {}<br>Adresse du locataire : {}<br>Bien : {} {}<br>Adresse du bien : {}</p><h2>2. Durée et conditions financières</h2><p>Début : {}<br>Fin : {}<br>Loyer mensuel : {}<br>Caution prévue : {}<br>Avance prévue : {}<br>Jour d’échéance : {}</p><p>Les montants ci-dessus ne constituent pas une preuve de paiement.</p><h2>3. Clauses et conditions particulières</h2><p class="text">{}</p><p class="text">{}</p><p>{}</p><h2>4. Signatures manuscrites</h2><div class="signatures"><div>Bailleur / représentant</div><div>Locataire</div><div>Agence (si applicable)</div></div></body></html>""",
-    l.reference,image,s["organization"],s.get("header",""),l.reference,l.get_status_display(),s["landlord"],s["tenant"],s.get("tenant_address",""),s["property"],s.get("unit") or "",s["address"],date(l.starts_on),date(l.ends_on),amount(l.rent_xof),amount(l.deposit_xof),amount(l.advance_xof),l.due_day,s.get("clauses",""),l.terms,("Motif de clôture : "+l.closed_reason) if l.closed_reason else "Fait à : ____________________  Le : ____________________")
+    @page {{size:A4 portrait;margin:18mm}} *{{box-sizing:border-box}} body{{font:14px system-ui,sans-serif;color:#172b26;margin:24px auto;max-width:780px;padding:20px}} header{{display:flex;align-items:center;gap:20px;border-bottom:2px solid #103d35;padding-bottom:16px}} .logo{{max-width:110px;max-height:85px;object-fit:contain}} h1{{font-size:24px;color:#103d35}} h2{{font-size:17px;border-bottom:1px solid #ddd;padding-bottom:5px}} p{{line-height:1.55;overflow-wrap:anywhere}} .text{{white-space:pre-wrap}} .contract-clauses p{{white-space:pre-wrap;margin:5px 0}} .contract-clauses h3{{font-size:15px;margin:12px 0 5px;break-after:avoid}} .signatures{{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;break-inside:avoid}} .signatures div{{border:1px solid #999;min-height:95px;padding:10px}} .note{{background:#eee;padding:10px}} @media print{{body{{margin:0;padding:0;max-width:none}}.note{{display:none}}}}
+    </style></head><body><p class="note">Imprimer ou enregistrer en PDF : Ctrl+P (ou menu Imprimer du navigateur), format A4.</p><header>{}<div><strong>{}</strong><p>{}</p></div></header><h1>Contrat de location</h1><p>Référence : {} · Statut : {}</p><h2>1. Parties et bien loué</h2><p>Bailleur : {}<br>Locataire : {}<br>Adresse du locataire : {}<br>Bien : {} {}<br>Adresse du bien : {}</p><h2>2. Durée et conditions financières</h2><p>Début : {}<br>Fin : {}<br>Loyer mensuel : {}<br>Caution prévue : {}<br>Avance prévue : {}<br>Jour d’échéance : {}</p><p>Les montants ci-dessus ne constituent pas une preuve de paiement.</p><h2>3. Clauses et conditions particulières</h2><div class="contract-clauses">{}</div><p class="text">{}</p><p>{}</p><h2>4. Signatures manuscrites</h2><div class="signatures"><div>Bailleur / représentant</div><div>Locataire</div><div>Agence (si applicable)</div></div></body></html>""",
+    l.reference,image,s["organization"],s.get("header",""),l.reference,l.get_status_display(),s["landlord"],s["tenant"],s.get("tenant_address",""),s["property"],s.get("unit") or "",s["address"],date(l.starts_on),date(l.ends_on),amount(l.rent_xof),amount(l.deposit_xof),amount(l.advance_xof),l.due_day,render_clauses(s.get("clauses","")),l.terms,("Motif de clôture : "+l.closed_reason) if l.closed_reason else "Fait à : ____________________  Le : ____________________")
     audit(org,request.user,"lease.printed",l.pk)
     response=HttpResponse(html,content_type="text/html; charset=utf-8")
     response["Content-Security-Policy"]="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
