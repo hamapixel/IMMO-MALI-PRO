@@ -1,0 +1,38 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import Workspace from './Workspace';
+import { getOrganizations,getOrg,mutateOrg } from './organizations';
+vi.mock('./organizations',()=>({getOrganizations:vi.fn(),getOrg:vi.fn(),mutateOrg:vi.fn()}));
+afterEach(()=>{cleanup();vi.resetAllMocks();});
+const user={id:1,name:'BARIKA IMMO',account_type:'agency' as const,mfa_enabled:true};
+const org={id:'abc',name:'BARIKA IMMO',kind:'agency' as const,is_owner:true,permissions:['role.manage','property.view']};
+function renderSpace(){return render(<Workspace user={user} onLogout={vi.fn()} onReauthenticate={vi.fn()} busy={false} error=""/>);}
+describe('workspace P03',()=>{
+ it('shows founder navigation and creates a role',async()=>{
+  vi.mocked(getOrganizations).mockResolvedValue([org]);
+  vi.mocked(getOrg).mockResolvedValue({roles:[],catalog:{'property.view':'Consulter les biens'}});
+  vi.mocked(mutateOrg).mockResolvedValue({});
+  renderSpace();fireEvent.click(await screen.findByRole('button',{name:'Rôles et permissions'}));
+  fireEvent.change(screen.getByLabelText('Nom du rôle'),{target:{value:'Agent terrain'}});
+  fireEvent.click(await screen.findByLabelText('Consulter les biens'));
+  fireEvent.click(screen.getByRole('button',{name:'Enregistrer le rôle'}));
+  await waitFor(()=>expect(mutateOrg).toHaveBeenCalledWith('abc/roles/',{name:'Agent terrain',permissions:['property.view']},'POST'));
+ });
+ it('does not show administration navigation for an employee',async()=>{
+  vi.mocked(getOrganizations).mockResolvedValue([{...org,is_owner:false,permissions:['property.view']}]);
+  renderSpace();await screen.findByText(/Accès collaborateur/);
+  expect(screen.queryByRole('button',{name:'Personnel'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'Rôles et permissions'})).toBeNull();
+ });
+ it('accepts an invitation and requests new authentication',async()=>{
+  vi.mocked(getOrganizations).mockResolvedValue([]);
+  vi.mocked(mutateOrg).mockResolvedValue({state:'reauthenticate'});
+  const reauth=vi.fn();
+  render(<Workspace user={{...user,account_type:'client'}} onLogout={vi.fn()} onReauthenticate={reauth} busy={false} error=""/>);
+  const field=await screen.findByLabelText('Code d’invitation');
+  const token='a'.repeat(43);fireEvent.change(field,{target:{value:token}});
+  fireEvent.click(screen.getByRole('button',{name:'Accepter l’invitation'}));
+  await waitFor(()=>expect(reauth).toHaveBeenCalledOnce());
+  expect(mutateOrg).toHaveBeenCalledWith('invitations/accept/',{token});
+ });
+});

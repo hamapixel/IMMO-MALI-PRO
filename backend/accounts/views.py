@@ -137,6 +137,8 @@ def register(request):
     try:
         with transaction.atomic():
             user.save()
+            from organizations.services import provision_organization
+            provision_organization(user)
     except IntegrityError:
         return error("Impossible de créer ce compte. Utilisez la récupération si vous êtes déjà inscrit.", 409)
     # No login until the password flow (and MFA where required) completes.
