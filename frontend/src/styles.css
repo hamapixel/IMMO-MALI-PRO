@@ -121,3 +121,6 @@ body{background:var(--canvas);color:var(--text)}.auth-panel,.workspace-card,.wor
 .client-danger{border-color:#b96868!important;color:var(--text)!important}.client-danger svg{color:#b96868}
 @media(max-width:900px){.client-upload-form{grid-template-columns:1fr 1fr}.client-upload-form>.property-primary{grid-column:1/-1}}
 @media(max-width:600px){.client-page .property-grid{grid-template-columns:1fr}.client-details .client-field-list{grid-template-columns:1fr}.client-upload-form{grid-template-columns:1fr}.client-actions>*{flex:1 1 100%;justify-content:center}.client-profile-head{padding:12px}.client-avatar-lg{width:48px;height:48px}.premium-dialog .client-profile-name h3{font-size:18px}.client-link-row>.client-hint{flex-basis:100%}}
+
+/* P08 — baux et modèles */
+.lease-tabs{margin-bottom:16px}.lease-tabs button[aria-pressed=true]{background:var(--soft);color:var(--brand);border-color:var(--accent)}.lease-picker-results{display:grid;gap:5px;max-height:155px;overflow:auto;scrollbar-width:none}.lease-picker-results::-webkit-scrollbar{display:none}.lease-clauses{min-height:180px!important}.lease-page .client-picker{background:var(--canvas)}.lease-page .client-picker-row{background:var(--surface)}.lease-page .client-picker-row[aria-pressed=true]{background:var(--soft)}.lease-page .client-badge[data-state=cancelled]{background:var(--canvas);color:var(--muted)}

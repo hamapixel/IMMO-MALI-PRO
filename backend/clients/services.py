@@ -4,8 +4,10 @@ from properties.services import usage as property_usage
 from .models import Client,Mandate,ClientDocument
 
 def usage(org):
-    return {**property_usage(org),"max_clients":Client.objects.filter(organization=org).count(),
-            "max_contracts":Mandate.objects.filter(organization=org).count(),
+    from leases.models import Lease, ContractTemplate
+    leases=Lease.objects.filter(organization=org).count()
+    return {**property_usage(org),"max_leases":leases,"max_templates":ContractTemplate.objects.filter(organization=org).count(),"max_clients":Client.objects.filter(organization=org).count(),
+            "max_contracts":Mandate.objects.filter(organization=org).count()+leases,
             "max_documents":ClientDocument.objects.filter(client__organization=org).count()}
 
 def ensure_capacity(org,key):

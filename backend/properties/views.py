@@ -215,6 +215,12 @@ def detail(request,org_id,property_id):
                 if not founder(org,m):
                     raise PermissionDenied("Seul le directeur peut transférer un bien.")
                 p.branch=branch_for(org,m,branch_id)
+        from leases.models import Lease
+        active = Lease.objects.filter(organization=org,property=p,status="active")
+        if active.filter(unit__isnull=True).exists() and (d.get("status",p.status)!="occupied" or d.get("container",p.container)):
+            raise ValidationError("Le statut du bien est lié à un bail actif.")
+        if active.filter(unit__isnull=False).exists() and (d.get("status",p.status) in ("maintenance","inactive") or d.get("container",p.container) is False):
+            raise ValidationError("Des logements de ce bien sont loués.")
         if d.get("container") is False and p.units.exists():
             raise ValidationError("Un bien contenant des unités ne peut pas devenir individuel.")
         for k,v in d.items():
@@ -261,7 +267,11 @@ def unit_update(request,org_id,property_id,unit_id):
         u=p.units.filter(pk=unit_id).first()
         if not u:
             raise NotFound()
-        for k,v in parse(UnitInput,request,True).items():
+        d=parse(UnitInput,request,True)
+        from leases.models import Lease
+        if Lease.objects.filter(organization=org,unit=u,status="active").exists() and d.get("status",u.status)!="occupied":
+            raise ValidationError("Le statut du logement est lié à un bail actif.")
+        for k,v in d.items():
             setattr(u,k,v)
         u.save()
         audit(org,request.user,"unit.updated",u.pk,{"property_id":p.pk})

@@ -82,6 +82,8 @@ def validate_client(c):
         if not c.company_name.strip(): raise ValidationError("Raison sociale obligatoire.")
         c.first_name=c.last_name=""
         c.birth_date=None
+    if c.pk and not c.active and c.leases.filter(status="active").exists():
+        raise ValidationError("Terminez les baux actifs avant de désactiver le locataire.")
     if c.pk and not c.active and c.ownerships.filter(mandates__status="active").exists():
         raise ValidationError("Terminez les mandats actifs avant de désactiver le client.")
 
