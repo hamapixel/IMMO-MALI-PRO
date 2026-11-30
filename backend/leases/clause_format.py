@@ -18,7 +18,26 @@ def inline(value):
 
 def render_clauses(value):
     if not value.startswith(PREFIX):
-        return format_html('<p class="text">{}</p>',value)
+        # Older templates were pasted from Markdown. Only recognize article headings;
+        # keep all other text literal, including any HTML, without changing the snapshot.
+        heading = re.compile(r"^\s*\*\*(Article\s+\d+\b[^*\r\n]*?)(?:\*\*)?\s*$", re.IGNORECASE)
+        if not any(heading.fullmatch(line) for line in value.splitlines()):
+            return format_html('<p class="text">{}</p>',value)
+        blocks=[]
+        paragraph=[]
+        def flush():
+            if paragraph:
+                blocks.append(format_html('<p class="text">{}</p>',"\n".join(paragraph)))
+                paragraph.clear()
+        for line in value.splitlines():
+            match=heading.fullmatch(line)
+            if match:
+                flush()
+                blocks.append(format_html("<h3>{}</h3>",match.group(1).strip()))
+            else:
+                paragraph.append(line)
+        flush()
+        return format_html_join("", "{}", ((block,) for block in blocks))
     lines=[]
     for line in value[len(PREFIX):].split("\n"):
         if line.startswith("# "):

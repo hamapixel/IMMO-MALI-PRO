@@ -1,6 +1,7 @@
 import {afterEach,describe,expect,it,vi} from 'vitest';
 import {cleanup,render,screen,fireEvent,waitFor} from '@testing-library/react';
 import LeasePanel from './LeasePanel';
+import {ClausePreview} from './TemplateEditor';
 import {leaseGet,leaseMutate} from './leaseApi';
 import type {Organization} from './organizations';
 vi.mock('./leaseApi',async(original)=>({...await original<typeof import('./leaseApi')>(),leaseGet:vi.fn(),leaseMutate:vi.fn()}));
@@ -57,4 +58,11 @@ describe('P08 leases',()=>{
   expect(screen.queryByRole('button',{name:'Nouveau bail'})).toBeNull();
   expect(screen.queryByRole('button',{name:'Modèles de contrats'})).toBeNull();
  });
+});
+
+it('renders legacy article titles without interpreting arbitrary text as HTML',()=>{
+ render(<ClausePreview formatted={false} value={'**Article 1 — Objet**\nTexte <script>test</script>.\n**Article 8 — Litiges'}/>);
+ expect(screen.getByRole('heading',{name:'Article 1 — Objet'})).toBeTruthy();
+ expect(screen.getByRole('heading',{name:'Article 8 — Litiges'})).toBeTruthy();
+ expect(screen.getByText('Texte <script>test</script>.')).toBeTruthy();
 });

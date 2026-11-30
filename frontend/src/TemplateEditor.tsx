@@ -23,7 +23,16 @@ function preset(category:typeof categories[number]){
 }
 function Inline({value}:{value:string}){return <>{value.split(/(\*\*[^*\n]+\*\*|__[^_\n]+__)/g).map((s,i)=>s.startsWith('**')&&s.endsWith('**')&&s.length>4?<strong key={i}>{s.slice(2,-2)}</strong>:s.startsWith('__')&&s.endsWith('__')&&s.length>4?<u key={i}>{s.slice(2,-2)}</u>:<span key={i}>{s}</span>)}</>;}
 export function ClausePreview({value,formatted}:{value:string;formatted:boolean}){
- return formatted?<>{value.split('\n').map((line,i)=>line.startsWith('# ')?<h4 key={i}><Inline value={line.slice(2)}/></h4>:<p key={i}><Inline value={line||'\u00a0'}/></p>)}</>:<p>{value}</p>;
+ if(formatted)return <>{value.split('\n').map((line,i)=>line.startsWith('# ')?<h4 key={i}><Inline value={line.slice(2)}/></h4>:<p key={i}><Inline value={line||'\u00a0'}/></p>)}</>;
+ const heading=/^\s*\*\*(Article\s+\d+\b[^*\r\n]*?)(?:\*\*)?\s*$/i;
+ const lines=value.split(/\r?\n/);
+ if(!lines.some(line=>heading.test(line)))return <p>{value}</p>;
+ const blocks:{title?:string;text?:string}[]=[];
+ let paragraph:string[]=[];
+ function flush(){if(paragraph.length){blocks.push({text:paragraph.join('\n')});paragraph=[];}}
+ for(const line of lines){const match=line.match(heading);if(match){flush();blocks.push({title:match[1].trim()});}else paragraph.push(line);}
+ flush();
+ return <>{blocks.map((block,i)=>block.title!==undefined?<h4 key={i}>{block.title}</h4>:<p key={i}>{block.text}</p>)}</>;
 }
 function SectionTitle({icon,title,sub}:{icon:ReactNode;title:string;sub:string}){return <div className="estate-section-heading"><span className="estate-section-icon">{icon}</span><div><h3>{title}</h3><p>{sub}</p></div></div>;}
 export default function TemplateEditor({base,organization,item,duplicate=false,cancel,saved}:{base:string;organization:string;item?:Template;duplicate?:boolean;cancel:()=>void;saved:()=>void}){

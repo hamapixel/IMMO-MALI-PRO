@@ -146,3 +146,20 @@ def test_formatted_clauses_and_atomic_logo_copy(setup):
     assert c.patch(path+str(source)+"/",{"remove_logo":True},format="json").status_code==200
     assert not org.contract_templates.get(pk=source).logo
     assert org.contract_templates.get(pk=copy.json()["id"]).logo
+
+def test_legacy_article_headings_print_without_changing_snapshot(setup):
+    user,org,_,_,p,tenant,_=setup
+    c=session(user)
+    clauses="**Article 1 — Objet de la location**\nTexte original <script>alert(1)</script>.\n\n**Article 8 — Litiges\nAutre texte avec **marques**."
+    template=ContractTemplate.objects.create(organization=org,name="Ancien modèle",clauses=clauses)
+    a=create(c,org,p,tenant,template_id=template.pk)
+    path=base(org)+str(a["id"])+"/"
+    assert c.post(path+"transition/",{"action":"activate"},format="json").status_code==200
+    out=c.get(path+"print/").content.decode()
+    assert "<h3>Article 1 — Objet de la location</h3>" in out
+    assert "<h3>Article 8 — Litiges</h3>" in out
+    assert "Autre texte avec **marques**." in out
+    assert "&lt;script&gt;" in out and "<script>" not in out
+    assert Lease.objects.get(pk=a["id"]).snapshot["clauses"]==clauses
+    template.refresh_from_db()
+    assert template.clauses==clauses
