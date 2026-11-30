@@ -494,7 +494,8 @@ def own_plan(request,org_id):
     org,_ = require_member(request,org_id,owner=True)
     p = plan_for(org)
     s = Subscription.objects.select_related("plan").filter(organization=org).first()
-    return Response({"subscription":subscription_data(s) if s else None,"effective_plan":plan_data(p) if p else None,"used_agents":used_seats(org),"used_roles":org.roles.count(), "usage": __import__("properties.services",fromlist=["usage"]).usage(org)})
+    from properties.services import usage
+    return Response({"subscription":subscription_data(s) if s else None,"effective_plan":plan_data(p) if p else None,"used_agents":used_seats(org),"used_roles":org.roles.count(), "usage": usage(org)})
 
 @never_cache
 @api_view(["GET"])

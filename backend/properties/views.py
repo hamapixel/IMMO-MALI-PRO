@@ -91,9 +91,6 @@ def unit_data(u):
 
 def property_data(p,detail=False):
     data={**unit_data(p),"branch":branch_data(p.branch),"region":p.region,"city":p.city,"commune":p.commune,"district":p.district,"landmark":p.landmark,"latitude":str(p.latitude) if p.latitude is not None else None,"longitude":str(p.longitude) if p.longitude is not None else None,"container":p.container,"unit_count":p.units.count(),"photos":list(p.photos.order_by("id").values_list("id",flat=True))}
-    if detail:
-        data["units"]=[unit_data(u) for u in p.units.order_by("name","id")[:200]]
-        data["units_truncated"]=data["unit_count"]>200
     return data
 
 def assign_members(request,org,obj):
@@ -117,6 +114,9 @@ def branches(request,org_id):
             if not permission_codes(m).intersection({"property.view","property.create","property.update"}):
                 raise PermissionDenied()
             qs=qs.filter(Q(members=m)|Q(properties__members=m)).distinct()
+        q=request.query_params.get("q","").strip()[:100]
+        if q:
+            qs=qs.filter(Q(name__icontains=q)|Q(city__icontains=q))
         return page(request,qs.order_by("-is_main","name","id"),branch_data)
     with transaction.atomic():
         org,_=checked(request,org_id,owner=True,lock=True)
@@ -210,7 +210,11 @@ def detail(request,org_id,property_id):
         p=prop(org,m,property_id)
         d=parse(PropertyInput,request,True)
         if "branch_id" in d:
-            p.branch=branch_for(org,m,d.pop("branch_id"))
+            branch_id=d.pop("branch_id")
+            if branch_id!=p.branch_id:
+                if not founder(org,m):
+                    raise PermissionDenied("Seul le directeur peut transférer un bien.")
+                p.branch=branch_for(org,m,branch_id)
         if d.get("container") is False and p.units.exists():
             raise ValidationError("Un bien contenant des unités ne peut pas devenir individuel.")
         for k,v in d.items():
