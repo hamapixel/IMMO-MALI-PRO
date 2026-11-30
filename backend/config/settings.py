@@ -47,7 +47,7 @@ USE_TZ = True
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
-    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_PERMISSION_CLASSES": ["accounts.security.IsFullyAuthenticated"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
 }
 REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
@@ -65,3 +65,23 @@ CSRF_COOKIE_SAMESITE = "Lax"
 X_FRAME_OPTIONS = "DENY"
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_SSL_REDIRECT = not DEBUG
+
+# Authentication / P02
+MFA_MASTER_KEY = os.getenv("MFA_MASTER_KEY", SECRET_KEY if DEBUG else "")
+if not DEBUG and (len(MFA_MASTER_KEY) < 50 or MFA_MASTER_KEY == SECRET_KEY):
+    raise ImproperlyConfigured("Set a distinct, durable MFA_MASTER_KEY.")
+CSRF_COOKIE_HTTPONLY = True
+SESSION_COOKIE_AGE = 12 * 60 * 60
+PASSWORD_RESET_TIMEOUT = 1800
+DATA_UPLOAD_MAX_MEMORY_SIZE = 16384
+PUBLIC_APP_URL = os.getenv("PUBLIC_APP_URL", "http://localhost:8040" if DEBUG else "")
+if not DEBUG and not PUBLIC_APP_URL.startswith("https://"):
+    raise ImproperlyConfigured("Set PUBLIC_APP_URL to the HTTPS application origin.")
+EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend" if DEBUG else "django.core.mail.backends.smtp.EmailBackend")
+EMAIL_HOST = os.getenv("EMAIL_HOST", "localhost")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "1") == "1"
+EMAIL_TIMEOUT = 10
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "noreply@example.invalid")
