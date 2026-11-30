@@ -23,3 +23,18 @@ describe('P05 platform',()=>{
   await waitFor(()=>expect(platformMutate).toHaveBeenCalledWith('users/7/',{active:false,reason:'Contrôle'},'PATCH'));
  });
 });
+
+describe('P05 plan configuration',()=>{
+ it('saves selected modules and explicit limits',async()=>{
+  vi.mocked(platformGet).mockImplementation(async(path)=>path==='plans/catalog/'?{modules:{property:'Patrimoine immobilier',rental:'Locataires et loyers'}}:{items:[],count:0,page:1,pages:1});
+  vi.mocked(platformMutate).mockResolvedValue({});
+  render(<PlatformPanel tab="plans" onPasswordChanged={()=>{}}/>);
+  await screen.findByLabelText('Patrimoine immobilier');
+  fireEvent.change(screen.getByLabelText('Nom'),{target:{value:'Essentiel'}});
+  fireEvent.change(screen.getByLabelText('Prix mensuel (FCFA)'),{target:{value:'10000'}});
+  fireEvent.change(screen.getByLabelText('Collaborateurs actifs et invitations'),{target:{value:'2'}});
+  fireEvent.click(screen.getByLabelText('Patrimoine immobilier'));
+  fireEvent.click(screen.getByRole('button',{name:'Créer la formule'}));
+  await waitFor(()=>expect(platformMutate).toHaveBeenCalledWith('plans/',{name:'Essentiel',monthly_xof:10000,trial_days:0,modules:['property'],max_agencies:1,max_agents:2,max_properties:null,max_listings:null},'POST'));
+ });
+});

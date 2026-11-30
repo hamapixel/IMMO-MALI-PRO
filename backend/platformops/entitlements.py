@@ -10,9 +10,9 @@ def default_modules():
 
 def plan_for(org):
     from .models import Subscription
-    # P05: apply assigned commercial restrictions once the period starts.
-    # Expiry/payment blocking is handled separately in P20; expiry never widens access.
-    sub = Subscription.objects.select_related("plan").filter(organization=org, starts_on__lte=timezone.localdate()).first()
+    # P05: assignment applies capabilities immediately, irrespective of administrative dates.
+    # P20 will handle scheduled changes and expiry; dates must not bypass restrictions.
+    sub = Subscription.objects.select_related("plan").filter(organization=org).first()
     return sub.plan if sub else None
 
 def allowed_permissions(org):
