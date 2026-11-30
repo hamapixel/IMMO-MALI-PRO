@@ -15,7 +15,7 @@ from .catalog import CATALOG
 from .models import Organization, Membership, Role, Permission, Invitation, AuditLog
 from .services import permission_codes, audit
 from accounts.security import rate_allowed
-from platformops.entitlements import ensure_seat
+from platformops.entitlements import ensure_seat, ensure_role
 
 
 def require_member(request, org_id, owner=False, lock=False):
@@ -100,6 +100,7 @@ def roles(request, org_id):
         name, codes = parse_role_payload(object_payload(request))
         if org.roles.filter(name__iexact=name).exists():
             raise APIValidationError("Ce rôle existe déjà.")
+        ensure_role(org)
         role = Role.objects.create(organization=org, name=name)
         role.permissions.set(Permission.objects.filter(code__in=codes))
         audit(org, request.user, "role.created", role.pk, {"name": name, "permissions": codes})

@@ -10,7 +10,8 @@ from django.db.models.functions import TruncDate
 from django.http import HttpResponse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, authentication_classes
+from rest_framework.permissions import AllowAny
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.response import Response
 
@@ -67,7 +68,7 @@ def user_data(u):
         "active": u.is_active, "protected": u.is_superuser or u.is_staff, "mfa": u.mfa_enabled, "created_at": u.date_joined}
 
 def plan_data(p):
-    return {"id": p.pk, "name": p.name, "monthly_xof": p.monthly_xof, "trial_days": p.trial_days, "active": p.active, "modules": p.modules, **{key:getattr(p,key) for key in LIMIT_FIELDS}}
+    return {"id": p.pk, "name": p.name, "monthly_xof": p.monthly_xof, "annual_xof": p.annual_xof, "pricing_kind": p.pricing_kind, "published": p.published, "trial_days": p.trial_days, "active": p.active, "modules": p.modules, **{key:getattr(p,key) for key in LIMIT_FIELDS}}
 
 def subscription_data(s):
     today = timezone.localdate()
@@ -327,6 +328,7 @@ def plans(request):
     price = integer(data,"monthly_xof",100000000)
     days = integer(data,"trial_days",365)
     config = plan_config(data)
+    config.update(pricing_config(data,price))
     with transaction.atomic():
         p,created = Plan.objects.get_or_create(name=name,defaults={"monthly_xof":price,"trial_days":days,**config})
         if not created:
@@ -334,15 +336,30 @@ def plans(request):
         log(request.user,"plan.created",p.pk,plan_data(p))
     return Response(plan_data(p),status=201)
 
+def pricing_config(data, price):
+    kind = data.get("pricing_kind", "free" if price == 0 else "paid")
+    annual = data.get("annual_xof")
+    published = data.get("published", False)
+    if kind not in ("free","paid","quote") or type(published) is not bool:
+        raise ValidationError({"detail":"Type de formule invalide."})
+    if annual is not None and (type(annual) is not int or not 0 <= annual <= 100000000):
+        raise ValidationError({"detail":"Tarif annuel invalide."})
+    if kind == "paid" and (price <= 0 or (annual is not None and annual <= 0)):
+        raise ValidationError({"detail":"Une formule payante doit avoir des tarifs positifs."})
+    if kind != "paid" and (price != 0 or annual not in (None,0)):
+        raise ValidationError({"detail":"Les formules gratuites ou sur devis ne doivent pas comporter de tarif payant."})
+    return {"pricing_kind":kind,"annual_xof":annual if kind == "paid" else None,"published":published}
+
 def plan_config(data):
     # Missing fields retain legacy defaults on creation; explicit [] disables business modules.
-    modules = data.get("modules", list(MODULES))
+    from .entitlements import default_modules
+    modules = data.get("modules", default_modules())
     if not isinstance(modules,list) or any(not isinstance(x,str) or x not in MODULES for x in modules):
         raise ValidationError({"detail":"Modules invalides."})
     config = {"modules": sorted(set(modules))}
     for key in LIMIT_FIELDS:
         value = data.get(key)
-        if value is not None and (type(value) is not int or not 0 <= value <= 1000000 or (key=="max_agencies" and value<1)):
+        if value is not None and (type(value) is not int or not 0 <= value <= 1000000 or (key=="max_agencies" and value<1) or (key=="max_roles" and value<4)):
             raise ValidationError({"detail":"Limite invalide : "+key})
         config[key] = value
     return config
@@ -362,13 +379,14 @@ def plan_status(request,plan_id):
         p = Plan.objects.select_for_update().filter(pk=plan_id).first()
         if not p:
             raise NotFound()
-        if set(data) <= {"active","reason"}:
-            active = data.get("active")
-            if type(active) is not bool:
+        if set(data) <= {"active","published","reason"}:
+            changes = {key:data[key] for key in ("active","published") if key in data}
+            if not changes or any(type(value) is not bool for value in changes.values()):
                 raise ValidationError({"detail":"Statut invalide."})
-            p.active = active
-            p.save(update_fields=["active"])
-            log(request.user,"plan.status",p.pk,{"active":active})
+            for key,value in changes.items():
+                setattr(p,key,value)
+            p.save(update_fields=list(changes))
+            log(request.user,"plan.status",p.pk,changes)
         else:
             if Subscription.objects.filter(plan=p).exists():
                 raise ValidationError({"detail":"Cette formule est attribuée. Créez une nouvelle formule pour modifier ses conditions."})
@@ -379,7 +397,7 @@ def plan_status(request,plan_id):
             p.name = name
             p.monthly_xof = integer(data,"monthly_xof",100000000)
             p.trial_days = integer(data,"trial_days",365)
-            for key,value in plan_config(data).items():
+            for key,value in {**plan_config(data),**pricing_config(data,p.monthly_xof)}.items():
                 setattr(p,key,value)
             p.save()
             log(request.user,"plan.updated",p.pk,{"before":before,"after":plan_data(p)})
@@ -406,6 +424,8 @@ def assign_subscription(request,org_id):
             raise ValidationError({"detail":"Formule indisponible."})
         if p.max_agents is not None and used_seats(org) > p.max_agents:
             raise ValidationError({"detail":"La formule ne couvre pas les collaborateurs actifs et invitations en cours. Réduisez leur nombre avant attribution."})
+        if p.max_roles is not None and org.roles.count() > p.max_roles:
+            raise ValidationError({"detail":"La formule ne couvre pas les rôles existants."})
         s,created = Subscription.objects.update_or_create(organization=org,defaults={"plan":p,"starts_on":starts,"ends_on":ends})
         log(request.user,"subscription.assigned",org.pk,{"plan":p.pk,"starts_on":str(starts),"ends_on":str(ends),"reason":reason})
         audit(org,request.user,"subscription.assigned",org.pk,{"plan":p.name,"starts_on":str(starts),"ends_on":str(ends)})
@@ -468,4 +488,13 @@ def own_plan(request,org_id):
     org,_ = require_member(request,org_id,owner=True)
     p = plan_for(org)
     s = Subscription.objects.select_related("plan").filter(organization=org).first()
-    return Response({"subscription":subscription_data(s) if s else None,"effective_plan":plan_data(p) if p else None,"used_agents":used_seats(org)})
+    return Response({"subscription":subscription_data(s) if s else None,"effective_plan":plan_data(p) if p else None,"used_agents":used_seats(org),"used_roles":org.roles.count()})
+
+@never_cache
+@api_view(["GET"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+def public_plans(request):
+    # Only explicitly published, active commercial offers; no customer or subscription data.
+    qs = Plan.objects.filter(active=True,published=True).order_by("monthly_xof","name","id")
+    return paginated(request,qs,plan_data)

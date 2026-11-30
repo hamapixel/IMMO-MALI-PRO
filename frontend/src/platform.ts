@@ -1,8 +1,10 @@
 export type Page<T>={items:T[];count:number;page:number;pages:number};
 export type Person={id:number;name:string;email:string;phone:string|null;kind:string;active:boolean;protected:boolean;mfa:boolean;created_at:string};
-export type PlanLimits={max_agencies:number|null;max_agents:number|null;max_properties:number|null;max_listings:number|null};
-export type Plan={id:number;name:string;monthly_xof:number;trial_days:number;active:boolean;modules:string[]}&PlanLimits;
-export type PlanAccess={subscription:Subscription|null;effective_plan:Plan|null;used_agents:number};
+export const limitLabels={"max_agencies":"Agences / succursales","max_agents":"Collaborateurs actifs et invitations","max_properties":"Biens immobiliers","max_listings":"Annonces actives","max_roles":"Rôles (4 profils inclus)","max_parcels":"Parcelles","max_lots":"Lots","max_clients":"Clients","max_contracts":"Contrats","max_templates":"Modèles de contrats","max_documents":"Documents métier","max_leases":"Contrats de location","max_social_housing":"Logements sociaux","max_rent_to_own":"Contrats location-vente"};
+export type PlanLimits=Record<keyof typeof limitLabels,number|null>;
+export const limitKeys=Object.keys(limitLabels) as (keyof PlanLimits)[];
+export type Plan={id:number;name:string;monthly_xof:number;annual_xof:number|null;pricing_kind:'paid'|'free'|'quote';published:boolean;trial_days:number;active:boolean;modules:string[]}&PlanLimits;
+export type PlanAccess={subscription:Subscription|null;effective_plan:Plan|null;used_agents:number;used_roles:number};
 export type Subscription={plan_id:number;plan_name:string;starts_on:string;ends_on:string;status:string;plan:Plan};
 export type Org={id:string;name:string;kind:string;active:boolean;created_at:string;verification:string;founder:Person;subscription:Subscription|null};
 export type Evidence={id:number;label:string;size:number;created_at:string};
@@ -31,3 +33,5 @@ export async function platformMutate<T>(path:string,data:object,method:'POST'|'P
 export const documentUrl=(path:string)=>base+path;
 export const statusLabel=(status:string)=>(({draft:'À compléter',submitted:'À vérifier',approved:'Vérifié',rejected:'À corriger',active:'Actif',expired:'Expiré',scheduled:'Programmé'} as Record<string,string>)[status]??status);
 export const money=(value:number)=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0}).format(value)+' FCFA';
+
+export const planPrice=(p:Plan,period:'monthly'|'annual'='monthly')=>p.pricing_kind==='quote'?'Sur devis':p.pricing_kind==='free'?'Gratuit':period==='annual'?(p.annual_xof===null?'Non proposé':money(p.annual_xof)+' / an'):money(p.monthly_xof)+' / mois';

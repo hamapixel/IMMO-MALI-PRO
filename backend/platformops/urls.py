@@ -11,6 +11,7 @@ urlpatterns = [
     path("users/",views.users),
     path("users/<int:user_id>/",views.user_status),
     path("plans/",views.plans),
+    path("public/plans/",views.public_plans),
     path("plans/catalog/",views.plan_catalog),
     path("plans/<int:plan_id>/",views.plan_status),
     path("audit/",views.audit_list),
