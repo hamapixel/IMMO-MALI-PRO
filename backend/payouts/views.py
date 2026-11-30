@@ -1,5 +1,5 @@
 from collections import defaultdict
-from datetime import date
+from datetime import date,timedelta
 from django.db import IntegrityError,transaction
 from django.db.models import Q,Sum
 from django.utils import timezone
@@ -28,9 +28,11 @@ class PayoutInput(serializers.Serializer):
 
 class DecisionInput(serializers.Serializer):
     action=serializers.ChoiceField(choices=["pay","reject","reverse"])
+    confirmed=serializers.BooleanField(default=False)
     reason=serializers.CharField(max_length=500,allow_blank=True,required=False,default="")
 
 class ChargeInput(serializers.Serializer):
+    confirmed=serializers.BooleanField(default=False)
     expense_id=serializers.IntegerField(min_value=1)
     landlord_id=serializers.IntegerField(min_value=1)
     note=serializers.CharField(max_length=500)
@@ -183,6 +185,7 @@ def find_payout(org,m,pk):
 @api_view(["POST"])
 def decision(request,org_id,payout_id):
     d=parse(DecisionInput,request);action=d["action"];reason=d["reason"]
+    if action in ("pay","reverse") and not d["confirmed"]: raise ValidationError("Confirmez la réalité du mouvement financier.")
     with transaction.atomic():
         org,m,_=access(request,org_id,"payout.approve",True)
         p=find_payout(org,m,payout_id)
@@ -217,6 +220,7 @@ def expenses(request,org_id,branch_id,landlord_id):
 @api_view(["POST"])
 def charge(request,org_id,branch_id):
     d=parse(ChargeInput,request)
+    if not d["confirmed"]: raise ValidationError("Confirmez la prise en charge de la dépense par le bailleur.")
     with transaction.atomic():
         org,m,codes=access(request,org_id,"payout.approve",True);b=branch_for(org,m,branch_id);l=landlord_for(org,b,d["landlord_id"])
         if "expense.approve" not in codes: raise PermissionDenied()
@@ -256,13 +260,19 @@ def statement_events(b,l,a,z):
 def statement(request,org_id,branch_id,landlord_id):
     org,m,_=access(request,org_id,lock=True);b=branch_for(org,m,branch_id);l=landlord_for(org,b,landlord_id);a,z=range_for(request)
     rows=statement_events(b,l,a,z)
+    bs=Branch.objects.filter(pk=b.pk);ls=Client.objects.filter(pk=l.pk)
+    def net(d): return d["gross"]-d["commission"]-d["charges"]-d["paid"]
+    opening=net(period_totals(bs,ls,date(1900,1,1),a-timedelta(days=1))) if a>date(1900,1,1) else 0
+    closing=opening+sum(r["net"] for r in rows)
     if request.query_params.get("export") in ("xlsx","print"):
         _,_,codes=access(request,org_id,"report.financial")
         paper=request.query_params.get("paper","landscape")
         if paper not in ("portrait","landscape"): raise ValidationError("Orientation invalide.")
         audit(org,request.user,"payout.statement_exported",l.pk,{"branch":b.pk,"start":str(a),"end":str(z)})
-        return statement_report(org.name,b.name,name(l),a,z,rows,request.query_params["export"],paper)
-    return paginate(request,list(reversed(rows)))
+        return statement_report(org.name,b.name,name(l),a,z,rows,request.query_params["export"],paper,opening,closing)
+    response=paginate(request,list(reversed(rows)))
+    response.data.update(opening=opening,closing=closing)
+    return response
 
 @never_cache
 @api_view(["GET"])
