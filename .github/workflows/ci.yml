@@ -14,6 +14,7 @@ jobs:
       - run: cp .env.example .env
       - run: docker compose config --quiet
       - run: docker compose up -d --build --wait
+      - run: docker compose exec -T backend python -m pip check
       - run: docker compose exec -T backend python manage.py check
       - run: docker compose exec -T backend python manage.py makemigrations --check --dry-run
       - run: docker compose exec -T backend pytest -q
