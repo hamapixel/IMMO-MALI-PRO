@@ -1,7 +1,9 @@
 export type Page<T>={items:T[];count:number;page:number;pages:number};
 export type Person={id:number;name:string;email:string;phone:string|null;kind:string;active:boolean;protected:boolean;mfa:boolean;created_at:string};
-export type Plan={id:number;name:string;monthly_xof:number;trial_days:number;active:boolean};
-export type Subscription={plan_id:number;plan_name:string;starts_on:string;ends_on:string;status:string};
+export type PlanLimits={max_agencies:number|null;max_agents:number|null;max_properties:number|null;max_listings:number|null};
+export type Plan={id:number;name:string;monthly_xof:number;trial_days:number;active:boolean;modules:string[]}&PlanLimits;
+export type PlanAccess={subscription:Subscription|null;effective_plan:Plan|null;used_agents:number};
+export type Subscription={plan_id:number;plan_name:string;starts_on:string;ends_on:string;status:string;plan:Plan};
 export type Org={id:string;name:string;kind:string;active:boolean;created_at:string;verification:string;founder:Person;subscription:Subscription|null};
 export type Evidence={id:number;label:string;size:number;created_at:string};
 export type Dossier={status:string;address:string;reference:string;reason:string;submitted_at?:string;reviewed_at?:string;documents:Evidence[]};

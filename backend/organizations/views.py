@@ -15,6 +15,7 @@ from .catalog import CATALOG
 from .models import Organization, Membership, Role, Permission, Invitation, AuditLog
 from .services import permission_codes, audit
 from accounts.security import rate_allowed
+from platformops.entitlements import ensure_seat
 
 
 def require_member(request, org_id, owner=False, lock=False):
@@ -145,6 +146,8 @@ def update_member(request, org_id, member_id):
         active = data.get("active", member.active)
         if type(active) is not bool:
             raise APIValidationError("Statut invalide.")
+        if active and not member.active:
+            ensure_seat(org)
         before = member_data(member)
         if "role_ids" in data:
             member.roles.set(parse_roles(org, data["role_ids"]))
@@ -180,6 +183,7 @@ def invitations(request, org_id):
             raise APIValidationError("Ce compte appartient déjà à l'organisation.")
         now = timezone.now()
         org.invitations.filter(email=email, used_at__isnull=True, revoked_at__isnull=True).update(revoked_at=now)
+        ensure_seat(org)
         token = secrets.token_urlsafe(32)
         invite = Invitation.objects.create(organization=org, email=email, token_digest=hashlib.sha256(token.encode()).hexdigest(), expires_at=now+timedelta(hours=24))
         invite.roles.set(roles)
@@ -223,6 +227,7 @@ def accept_invitation(request):
         roles = list(invite.roles.filter(organization=org))
         if not roles:
             raise APIValidationError("Invitation invalide ou expirée.")
+        ensure_seat(org, exclude_invitation=invite.pk)
         member = Membership.objects.create(organization=org, user=request.user)
         member.roles.set(roles)
         invite.used_at = timezone.now()

@@ -26,10 +26,12 @@ def provision_organization(user):
 def permission_codes(membership):
     if not membership.active or not membership.organization.active or not membership.user.is_active:
         return set()
+    from platformops.entitlements import allowed_permissions
+    allowed = allowed_permissions(membership.organization)
     if membership.organization.founder_id == membership.user_id:
-        return set(CATALOG) | {"employee.manage", "role.manage", "audit.view"}
+        return allowed | {"employee.manage", "role.manage", "audit.view"}
     # Defensive organization filter even if an inconsistent M2M row exists.
-    return set(Permission.objects.filter(role__organization=membership.organization, role__membership=membership).values_list("code", flat=True)) & set(CATALOG)
+    return set(Permission.objects.filter(role__organization=membership.organization, role__membership=membership).values_list("code", flat=True)) & allowed
 
 
 def has_permission(membership, code):

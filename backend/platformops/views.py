@@ -20,6 +20,7 @@ from organizations.views import require_member, object_payload
 from organizations.services import audit
 from .models import Dossier, Evidence, PlatformAudit, Plan, Subscription
 from .permissions import PlatformAdmin
+from .entitlements import MODULES, LIMIT_FIELDS, used_seats, plan_for
 
 User = get_user_model()
 MAX_FILE = 2 * 1024 * 1024
@@ -66,12 +67,12 @@ def user_data(u):
         "active": u.is_active, "protected": u.is_superuser or u.is_staff, "mfa": u.mfa_enabled, "created_at": u.date_joined}
 
 def plan_data(p):
-    return {"id": p.pk, "name": p.name, "monthly_xof": p.monthly_xof, "trial_days": p.trial_days, "active": p.active}
+    return {"id": p.pk, "name": p.name, "monthly_xof": p.monthly_xof, "trial_days": p.trial_days, "active": p.active, "modules": p.modules, **{key:getattr(p,key) for key in LIMIT_FIELDS}}
 
 def subscription_data(s):
     today = timezone.localdate()
     return {"plan_id": s.plan_id, "plan_name": s.plan.name, "starts_on": s.starts_on, "ends_on": s.ends_on,
-        "status": "scheduled" if s.starts_on > today else "expired" if s.ends_on < today else "active"}
+        "status": "scheduled" if s.starts_on > today else "expired" if s.ends_on < today else "active", "plan": plan_data(s.plan)}
 
 def org_data(org):
     d = getattr(org, "verification", None)
@@ -325,28 +326,63 @@ def plans(request):
     name = clean_text(data,"name",80,True)
     price = integer(data,"monthly_xof",100000000)
     days = integer(data,"trial_days",365)
+    config = plan_config(data)
     with transaction.atomic():
-        p,created = Plan.objects.get_or_create(name=name,defaults={"monthly_xof":price,"trial_days":days})
+        p,created = Plan.objects.get_or_create(name=name,defaults={"monthly_xof":price,"trial_days":days,**config})
         if not created:
             raise ValidationError({"detail":"Ce nom de formule existe déjà."})
         log(request.user,"plan.created",p.pk,plan_data(p))
     return Response(plan_data(p),status=201)
+
+def plan_config(data):
+    # Missing fields retain legacy defaults on creation; explicit [] disables business modules.
+    modules = data.get("modules", list(MODULES))
+    if not isinstance(modules,list) or any(not isinstance(x,str) or x not in MODULES for x in modules):
+        raise ValidationError({"detail":"Modules invalides."})
+    config = {"modules": sorted(set(modules))}
+    for key in LIMIT_FIELDS:
+        value = data.get(key)
+        if value is not None and (type(value) is not int or not 0 <= value <= 1000000 or (key=="max_agencies" and value<1)):
+            raise ValidationError({"detail":"Limite invalide : "+key})
+        config[key] = value
+    return config
+
+@never_cache
+@api_view(["GET"])
+@permission_classes([PlatformAdmin])
+def plan_catalog(request):
+    return Response({"modules":MODULES})
 
 @never_cache
 @api_view(["PATCH"])
 @permission_classes([PlatformAdmin])
 def plan_status(request,plan_id):
     data = object_payload(request)
-    active = data.get("active")
-    if type(active) is not bool:
-        raise ValidationError({"detail":"Statut invalide."})
     with transaction.atomic():
         p = Plan.objects.select_for_update().filter(pk=plan_id).first()
         if not p:
             raise NotFound()
-        p.active = active
-        p.save(update_fields=["active"])
-        log(request.user,"plan.status",p.pk,{"active":active})
+        if set(data) <= {"active","reason"}:
+            active = data.get("active")
+            if type(active) is not bool:
+                raise ValidationError({"detail":"Statut invalide."})
+            p.active = active
+            p.save(update_fields=["active"])
+            log(request.user,"plan.status",p.pk,{"active":active})
+        else:
+            if Subscription.objects.filter(plan=p).exists():
+                raise ValidationError({"detail":"Cette formule est attribuée. Créez une nouvelle formule pour modifier ses conditions."})
+            name = clean_text(data,"name",80,True)
+            if Plan.objects.exclude(pk=p.pk).filter(name=name).exists():
+                raise ValidationError({"detail":"Ce nom de formule existe déjà."})
+            before = plan_data(p)
+            p.name = name
+            p.monthly_xof = integer(data,"monthly_xof",100000000)
+            p.trial_days = integer(data,"trial_days",365)
+            for key,value in plan_config(data).items():
+                setattr(p,key,value)
+            p.save()
+            log(request.user,"plan.updated",p.pk,{"before":before,"after":plan_data(p)})
     return Response(plan_data(p))
 
 @never_cache
@@ -368,6 +404,8 @@ def assign_subscription(request,org_id):
         p = Plan.objects.select_for_update().filter(pk=plan_id,active=True).first()
         if not p:
             raise ValidationError({"detail":"Formule indisponible."})
+        if p.max_agents is not None and used_seats(org) > p.max_agents:
+            raise ValidationError({"detail":"La formule ne couvre pas les collaborateurs actifs et invitations en cours. Réduisez leur nombre avant attribution."})
         s,created = Subscription.objects.update_or_create(organization=org,defaults={"plan":p,"starts_on":starts,"ends_on":ends})
         log(request.user,"subscription.assigned",org.pk,{"plan":p.pk,"starts_on":str(starts),"ends_on":str(ends),"reason":reason})
         audit(org,request.user,"subscription.assigned",org.pk,{"plan":p.name,"starts_on":str(starts),"ends_on":str(ends)})
@@ -423,3 +461,11 @@ def change_password(request):
         log(u,"profile.password_changed",u.pk)
     logout(request)
     return Response({"state":"anonymous"})
+
+@never_cache
+@api_view(["GET"])
+def own_plan(request,org_id):
+    org,_ = require_member(request,org_id,owner=True)
+    p = plan_for(org)
+    s = Subscription.objects.select_related("plan").filter(organization=org).first()
+    return Response({"subscription":subscription_data(s) if s else None,"effective_plan":plan_data(p) if p else None,"used_agents":used_seats(org)})

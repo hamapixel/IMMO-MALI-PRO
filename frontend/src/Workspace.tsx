@@ -7,10 +7,11 @@ import { recordServerContact, readServerContact } from './device';
 import { checkHealth } from './api';
 import PlatformPanel, {type AdminTab} from './PlatformPanel';
 import DossierPanel from './DossierPanel';
+import MyPlanPanel from './MyPlanPanel';
 
-type Tab=AdminTab|'roles'|'staff'|'invitations'|'audit'|'join'|'sync'|'dossier';
-const labels:Record<Tab,string>={home:'Accueil',roles:'Rôles et permissions',staff:'Personnel',invitations:'Invitations',audit:'Journal d’audit',join:'Rejoindre une organisation',profile:'Mon profil',sync:'Connexion et synchronisation',agencies:'Agences immobilières',owners:'Propriétaires indépendants',verification:'Vérifications','platform-users':'Utilisateurs',plans:'Abonnements','platform-audit':'Audit plateforme',dossier:'Dossier administratif'};
-const icons:Record<Tab,LucideIcon>={home:LayoutDashboard,roles:ShieldCheck,staff:Users,invitations:MailPlus,audit:History,join:Link2,profile:UserRound,sync:RefreshCw,agencies:Building2,owners:House,verification:FileCheck,'platform-users':Users,plans:CreditCard,'platform-audit':History,dossier:FileCheck};
+type Tab=AdminTab|'roles'|'staff'|'invitations'|'audit'|'join'|'sync'|'dossier'|'my-plan';
+const labels:Record<Tab,string>={home:'Accueil',roles:'Rôles et permissions',staff:'Personnel',invitations:'Invitations',audit:'Journal d’audit',join:'Rejoindre une organisation',profile:'Mon profil',sync:'Connexion et synchronisation',agencies:'Agences immobilières',owners:'Propriétaires indépendants',verification:'Vérifications','platform-users':'Utilisateurs',plans:'Abonnements','platform-audit':'Audit plateforme',dossier:'Dossier administratif','my-plan':'Mon abonnement'};
+const icons:Record<Tab,LucideIcon>={home:LayoutDashboard,roles:ShieldCheck,staff:Users,invitations:MailPlus,audit:History,join:Link2,profile:UserRound,sync:RefreshCw,agencies:Building2,owners:House,verification:FileCheck,'platform-users':Users,plans:CreditCard,'platform-audit':History,dossier:FileCheck,'my-plan':CreditCard};
 const auditLabels:Record<string,string>={'organization.created':'Organisation créée','role.created':'Rôle créé','role.updated':'Rôle modifié','membership.updated':'Accès employé modifié','invitation.created':'Invitation créée','invitation.accepted':'Invitation acceptée','invitation.revoked':'Invitation révoquée'};
 function toggle<T>(values:T[],v:T){return values.includes(v)?values.filter(x=>x!==v):[...values,v];}
 function FilteredList<T>({items,searchText,renderItem,label}:{items:T[];searchText:(item:T)=>string;renderItem:(item:T)=>ReactNode;label:string}){
@@ -55,7 +56,7 @@ export default function Workspace({user,onLogout,onReauthenticate,busy,error}:{u
  const [syncBusy,setSyncBusy]=useState(false);
  const [syncStatus,setSyncStatus]=useState('');
  const admin=user.account_type==='superadmin';
- const nav:Tab[]=admin?['home','agencies','owners','platform-users','verification','plans','platform-audit','profile','sync']:org?.is_owner?['home','dossier','roles','staff','invitations','audit','join','profile','sync']:['home','join','profile','sync'];
+ const nav:Tab[]=admin?['home','agencies','owners','platform-users','verification','plans','platform-audit','profile','sync']:org?.is_owner?['home','dossier','my-plan','roles','staff','invitations','audit','join','profile','sync']:['home','join','profile','sync'];
  useEffect(()=>{let active=true;if(tab==='sync')void readServerContact().then(v=>{if(active)setLastContact(v);});return()=>{active=false;};},[tab]);
  async function verifyConnection(){setSyncBusy(true);setSyncStatus('');try{if(!await checkHealth())throw new Error();await recordServerContact();setLastContact(new Date().toISOString());setSyncStatus('Serveur disponible. Aucune opération métier en attente.');}catch{setSyncStatus('Serveur inaccessible. Réessayez lorsque la connexion est disponible.');}finally{setSyncBusy(false);}}
 
@@ -110,6 +111,7 @@ export default function Workspace({user,onLogout,onReauthenticate,busy,error}:{u
    {tab==='profile'&&!admin&&<section className="workspace-card profile-card"><div className="profile-avatar large">{user.name.slice(0,2).toUpperCase()}</div><h2>{user.name}</h2><p className="workspace-muted">Identifiant #{user.id}</p><p>Double authentification : <strong>{user.mfa_enabled?'Activée':'Non activée'}</strong></p><p className="workspace-muted">La modification des informations personnelles et la gestion des appareils seront ajoutées dans les phases de sécurité et de profil.</p></section>}
    {admin&&tab!=='sync'&&<PlatformPanel tab={tab as AdminTab} onPasswordChanged={()=>location.reload()} onProfileUpdated={()=>location.reload()}/>}
    {org?.is_owner&&!admin&&tab==='dossier'&&<DossierPanel key={org.id} orgId={org.id}/>}
+   {org?.is_owner&&!admin&&tab==='my-plan'&&<MyPlanPanel key={org.id} orgId={org.id}/>}
    {tab==='sync'&&<section className="workspace-card"><h2>Connexion au serveur</h2><p className="workspace-muted">Dernier contact enregistré sur cet appareil : {lastContact?new Date(lastContact).toLocaleString('fr-FR'):'Non enregistré'}</p><p className="workspace-muted">Le stockage local ne contient aucune donnée métier privée dans cette phase. La synchronisation des opérations sera ajoutée avec les modules immobiliers.</p><button type="button" className="workspace-button mt-3" disabled={syncBusy} onClick={()=>void verifyConnection()}>{syncBusy?'Vérification…':'Vérifier la connexion'}</button>{syncStatus&&<p role="status" className="workspace-muted mt-3">{syncStatus}</p>}</section>}
   </>}
  </main>{confirmation&&<Modal title={confirmation.title} onClose={()=>setConfirmation(null)}><p>{confirmation.description}</p><div className="dialog-actions"><button type="button" className="workspace-button" onClick={()=>setConfirmation(null)}>Annuler</button><button type="button" className="danger-button" onClick={()=>{const action=confirmation.action;setConfirmation(null);action();}}>Confirmer</button></div></Modal>}</div>;

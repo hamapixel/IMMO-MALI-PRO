@@ -1,0 +1,11 @@
+import {useEffect,useState} from 'react';
+import {platformGet,money,statusLabel,type PlanAccess} from './platform';
+const labels:Record<string,string>={property:'Patrimoine immobilier',rental:'Locataires, baux et loyers',land:'Foncier et ventes',finance:'Caisse, dépenses et reversements',reports:'Rapports financiers',listings:'Annonces immobilières',prospects:'Prospection et visites',maintenance:'Maintenance et travaux'};
+export default function MyPlanPanel({orgId}:{orgId:string}){
+ const [data,setData]=useState<PlanAccess|null>(null);const [error,setError]=useState('');
+ useEffect(()=>{const c=new AbortController();platformGet<PlanAccess>('my/'+orgId+'/plan/',c.signal).then(x=>{if(!c.signal.aborted)setData(x);}).catch(e=>{if(!c.signal.aborted)setError(e.message);});return()=>c.abort();},[orgId]);
+ if(error)return <p className="auth-error" role="alert">{error}</p>;
+ if(!data)return <p className="workspace-card">Chargement…</p>;
+ const p=data.effective_plan;
+ return <section className="workspace-card"><h2>Mon abonnement</h2>{data.subscription&&<p className="workspace-muted">{statusLabel(data.subscription.status)} · {data.subscription.starts_on} au {data.subscription.ends_on}</p>}{!p?<p className="workspace-muted">Aucune formule appliquée. Accès de développement actuellement non limité.</p>:<><h3 className="mt-3">{p.name}</h3><strong className="plan-price">{money(p.monthly_xof)} / mois</strong><div className="plan-limits"><div><span>Collaborateurs et invitations</span><strong>{data.used_agents} / {p.max_agents??'Illimité'}</strong></div><div><span>Agences / succursales</span><strong>{p.max_agencies??'Illimité'}</strong></div><div><span>Biens</span><strong>{p.max_properties??'Illimité'}</strong></div><div><span>Annonces actives</span><strong>{p.max_listings??'Illimité'}</strong></div></div>{p.max_agents!==null&&<div className="plan-usage"><div style={{width:(p.max_agents===0?0:Math.min(100,data.used_agents/p.max_agents*100))+'%'}}/></div>}<h3 className="mt-3">Modules inclus</h3><div className="plan-modules">{p.modules.map(m=><span key={m} className="workspace-pill">{labels[m]??m}</span>)}</div><p className="workspace-muted mt-3">Les quotas agences, biens et annonces sont prévus pour les futurs modules. Aucun paiement en ligne dans cette version.</p></>}</section>;
+}

@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from .entitlements import default_modules
 
 class Dossier(models.Model):
     class Status(models.TextChoices):
@@ -38,6 +39,11 @@ class Plan(models.Model):
     name = models.CharField(max_length=80, unique=True)
     monthly_xof = models.PositiveIntegerField()
     trial_days = models.PositiveSmallIntegerField(default=0)
+    modules = models.JSONField(default=default_modules)
+    max_agencies = models.PositiveIntegerField(null=True, blank=True)
+    max_agents = models.PositiveIntegerField(null=True, blank=True)
+    max_properties = models.PositiveIntegerField(null=True, blank=True)
+    max_listings = models.PositiveIntegerField(null=True, blank=True)
     active = models.BooleanField(default=True)
 
 class Subscription(models.Model):
