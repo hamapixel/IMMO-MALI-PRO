@@ -1,0 +1,4 @@
+from django.db import migrations, models
+class Migration(migrations.Migration):
+    dependencies = [("accounts", "0002_authentication")]
+    operations = [migrations.AddField(model_name="user", name="auth_version", field=models.PositiveBigIntegerField(default=0, editable=False))]

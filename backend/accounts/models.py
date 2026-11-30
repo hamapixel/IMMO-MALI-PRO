@@ -2,6 +2,7 @@ from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.db.models.functions import Lower
 from django.db.models import Q
+from django.utils.crypto import salted_hmac
 
 
 class User(AbstractUser):
@@ -22,6 +23,13 @@ class User(AbstractUser):
         constraints = [
             models.UniqueConstraint(Lower("email"), condition=~Q(email=""), name="accounts_unique_email_ci"),
         ]
+
+    auth_version = models.PositiveBigIntegerField(default=0, editable=False)
+
+    def _get_session_auth_hash(self, secret=None):
+        if not self.auth_version:
+            return super()._get_session_auth_hash(secret=secret)
+        return salted_hmac("immo.auth.version.v1", f"{self.password}:{self.auth_version}", secret=secret, algorithm="sha256").hexdigest()
 
     @property
     def requires_mfa(self):
