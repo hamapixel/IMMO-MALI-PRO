@@ -36,3 +36,24 @@ describe('workspace P03',()=>{
   expect(mutateOrg).toHaveBeenCalledWith('invitations/accept/',{token});
  });
 });
+
+describe('design P04',()=>{
+ it('collapses and expands the sidebar',async()=>{
+  vi.mocked(getOrganizations).mockResolvedValue([org]);
+  renderSpace();await screen.findByRole('button',{name:'Personnel'});
+  fireEvent.click(screen.getByRole('button',{name:'Réduire le menu'}));
+  expect(document.querySelector('.sidebar-collapsed')).not.toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'Développer le menu'}));
+  expect(document.querySelector('.sidebar-collapsed')).toBeNull();
+ });
+ it('filters roles and paginates without changing permissions',async()=>{
+  vi.mocked(getOrganizations).mockResolvedValue([org]);
+  vi.mocked(getOrg).mockResolvedValue({roles:Array.from({length:10},(_,i)=>({id:i+1,name:'Rôle '+(i+1),permissions:[]})),catalog:{}});
+  renderSpace();fireEvent.click(await screen.findByRole('button',{name:'Rôles et permissions'}));
+  await screen.findByText('Rôle 1',{exact:true});expect(screen.queryByText('Rôle 10',{exact:true})).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'Page suivante'}));
+  expect(screen.getByText('Rôle 10',{exact:true})).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Rechercher un rôle'),{target:{value:'Rôle 2'}});
+  expect(screen.getByText('Rôle 2',{exact:true})).toBeTruthy();expect(screen.queryByText('Rôle 10',{exact:true})).toBeNull();
+ });
+});
