@@ -180,7 +180,11 @@ def transition(request,org_id,lease_id):
                 target=l.unit or l.property;target.status="available";target.save(update_fields=["status"])
             l.status="ended" if action=="end" else "cancelled";l.closed_reason=reason.strip();l.closed_on=today
         else: raise ValidationError("Transition interdite.")
-        l.save();audit(org,request.user,"lease."+l.status,l.pk)
+        l.save()
+        if l.status in ("active","ended"):
+            from rentals.services import generate
+            generate(l)
+        audit(org,request.user,"lease."+l.status,l.pk)
     return Response(lease_data(l))
 
 @never_cache

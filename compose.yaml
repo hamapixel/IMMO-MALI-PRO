@@ -54,6 +54,12 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+  scheduler:
+    <<: *backend
+    command: celery -A config beat --loglevel=INFO --schedule=/tmp/immo-celerybeat
+    depends_on:
+      backend:
+        condition: service_healthy
   frontend:
     build: ./frontend
     environment:
