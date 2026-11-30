@@ -2,6 +2,7 @@ from django.urls import path, include
 from core.views import live, ready
 
 urlpatterns = [
+    path('api/v1/payouts/', include('payouts.urls')),
     path('api/v1/cash/', include('cashbook.urls')),
     path('api/v1/rentals/', include('rentals.urls')),
     path('api/v1/leases/', include('leases.urls')),

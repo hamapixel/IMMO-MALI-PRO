@@ -167,6 +167,8 @@ def operations(request,org_id,lease_id):
             raise ValidationError("Clé d’opération déjà utilisée.")
         from cashbook.services import post_rental
         post_rental(o)
+        from payouts.services import post_share
+        post_share(o)
         audit(org,request.user,"rent.operation_created",o.pk,{"kind":kind,"amount":amount,"lease_id":l.pk})
     return Response(operation_data(o),status=201)
 
@@ -188,6 +190,8 @@ def reverse(request,org_id,operation_id):
         o.save(update_fields=["voided_at","voided_by","void_reason"])
         from cashbook.services import reverse_rental
         reverse_rental(o)
+        from payouts.services import reverse_share
+        reverse_share(o)
         audit(org,request.user,"rent.operation_reversed",o.pk,{"reason":reason})
     return Response(operation_data(o))
 
