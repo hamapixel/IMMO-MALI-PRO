@@ -4,6 +4,7 @@ from datetime import timedelta
 
 from django.db import transaction
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
 from django.core.validators import validate_email
 from django.core.exceptions import ValidationError
 from rest_framework.decorators import api_view
@@ -47,6 +48,13 @@ def member_data(member):
     return {"id": member.pk, "name": member.user.display_name or member.user.get_full_name() or "Compte", "email": member.user.email, "active": member.active, "is_owner": member.organization.founder_id == member.user_id, "role_ids": list(member.roles.filter(organization=member.organization).values_list("id", flat=True))}
 
 
+def object_payload(request):
+    data = request.data
+    if not isinstance(data, dict):
+        raise APIValidationError("Corps JSON invalide.")
+    return data
+
+
 def parse_roles(org, raw):
     if not isinstance(raw, list) or len(raw) > 30 or any(type(x) is not int or not 0 < x <= 9223372036854775807 for x in raw):
         raise APIValidationError("Rôles invalides.")
@@ -66,18 +74,21 @@ def parse_role_payload(data):
     return name.strip(), sorted(set(codes))
 
 
+@never_cache
 @api_view(["GET"])
 def organizations(request):
     members = Membership.objects.filter(user=request.user, active=True, organization__active=True).select_related("organization", "user").order_by("organization__name")
     return Response([organization_data(m) for m in members])
 
 
+@never_cache
 @api_view(["GET"])
 def detail(request, org_id):
     _, member = require_member(request, org_id)
     return Response(organization_data(member))
 
 
+@never_cache
 @api_view(["GET", "POST"])
 def roles(request, org_id):
     if request.method == "GET":
@@ -85,7 +96,7 @@ def roles(request, org_id):
         return Response({"roles": [role_data(r) for r in org.roles.order_by("name")], "catalog": CATALOG})
     with transaction.atomic():
         org, _ = require_member(request, org_id, owner=True, lock=True)
-        name, codes = parse_role_payload(request.data)
+        name, codes = parse_role_payload(object_payload(request))
         if org.roles.filter(name__iexact=name).exists():
             raise APIValidationError("Ce rôle existe déjà.")
         role = Role.objects.create(organization=org, name=name)
@@ -94,6 +105,7 @@ def roles(request, org_id):
         return Response(role_data(role), status=201)
 
 
+@never_cache
 @api_view(["PATCH"])
 def update_role(request, org_id, role_id):
     with transaction.atomic():
@@ -101,7 +113,7 @@ def update_role(request, org_id, role_id):
         role = org.roles.filter(pk=role_id).first()
         if not role:
             raise NotFound()
-        name, codes = parse_role_payload(request.data)
+        name, codes = parse_role_payload(object_payload(request))
         if org.roles.exclude(pk=role_id).filter(name__iexact=name).exists():
             raise APIValidationError("Ce rôle existe déjà.")
         before = role_data(role)
@@ -112,12 +124,14 @@ def update_role(request, org_id, role_id):
         return Response(role_data(role))
 
 
+@never_cache
 @api_view(["GET"])
 def members(request, org_id):
     org, _ = require_member(request, org_id, owner=True)
     return Response([member_data(m) for m in org.memberships.select_related("user", "organization").order_by("id")])
 
 
+@never_cache
 @api_view(["PATCH"])
 def update_member(request, org_id, member_id):
     with transaction.atomic():
@@ -127,18 +141,20 @@ def update_member(request, org_id, member_id):
             raise NotFound()
         if member.user_id == org.founder_id:
             raise PermissionDenied("Le compte administrateur ne peut pas être suspendu ni modifié ici.")
-        active = request.data.get("active", member.active)
+        data = object_payload(request)
+        active = data.get("active", member.active)
         if type(active) is not bool:
             raise APIValidationError("Statut invalide.")
         before = member_data(member)
-        if "role_ids" in request.data:
-            member.roles.set(parse_roles(org, request.data["role_ids"]))
+        if "role_ids" in data:
+            member.roles.set(parse_roles(org, data["role_ids"]))
         member.active = active
         member.save(update_fields=["active"])
         audit(org, request.user, "membership.updated", member.pk, {"before": {"active": before["active"], "role_ids": before["role_ids"]}, "after": {"active": member.active, "role_ids": list(member.roles.values_list("id", flat=True))}})
         return Response(member_data(member))
 
 
+@never_cache
 @api_view(["GET", "POST"])
 def invitations(request, org_id):
     if request.method == "GET":
@@ -148,7 +164,8 @@ def invitations(request, org_id):
         org, _ = require_member(request, org_id, owner=True, lock=True)
         if not rate_allowed(request, "org-invite", str(request.user.pk), limit=20, window=3600):
             return Response({"detail": "Trop de tentatives."}, status=429)
-        email = request.data.get("email")
+        data = object_payload(request)
+        email = data.get("email")
         if not isinstance(email, str) or len(email) > 254:
             raise APIValidationError("Adresse e-mail invalide.")
         email = email.strip().lower()
@@ -156,7 +173,7 @@ def invitations(request, org_id):
             validate_email(email)
         except ValidationError:
             raise APIValidationError("Adresse e-mail invalide.")
-        roles = parse_roles(org, request.data.get("role_ids", []))
+        roles = parse_roles(org, data.get("role_ids", []))
         if not roles:
             raise APIValidationError("Choisissez au moins un rôle.")
         if org.memberships.filter(user__email__iexact=email).exists():
@@ -170,6 +187,7 @@ def invitations(request, org_id):
         return Response({"id": invite.pk, "token": token, "expires_at": invite.expires_at}, status=201)
 
 
+@never_cache
 @api_view(["POST"])
 def revoke_invitation(request, org_id, invite_id):
     with transaction.atomic():
@@ -183,11 +201,12 @@ def revoke_invitation(request, org_id, invite_id):
         return Response({"revoked": True})
 
 
+@never_cache
 @api_view(["POST"])
 def accept_invitation(request):
     if not rate_allowed(request, "org-accept", str(request.user.pk), limit=10):
         return Response({"detail": "Trop de tentatives."}, status=429)
-    token = request.data.get("token")
+    token = object_payload(request).get("token")
     if not isinstance(token, str) or not 30 <= len(token) <= 100 or request.user.is_superuser:
         raise APIValidationError("Invitation invalide ou expirée.")
     digest = hashlib.sha256(token.encode()).hexdigest()
@@ -215,6 +234,7 @@ def accept_invitation(request):
     return Response({"state": "reauthenticate", "detail": "Invitation acceptée. Reconnectez-vous pour sécuriser votre accès professionnel."})
 
 
+@never_cache
 @api_view(["GET"])
 def audit_logs(request, org_id):
     org, _ = require_member(request, org_id, owner=True)

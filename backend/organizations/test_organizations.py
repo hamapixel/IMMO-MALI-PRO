@@ -231,3 +231,17 @@ def test_session_csrf_required_for_mutations(tenants):
     s["mfa_verified"] = True
     s.save()
     assert c.post(url(org,"roles/"),{"name":"No CSRF","permissions":[]},format="json").status_code == 403
+
+
+def test_malformed_payload_rejected(tenants):
+    a, _, org, _ = tenants
+    c = logged(a)
+    assert c.post(url(org,"roles/"), [], format="json").status_code == 400
+    assert c.post(url(org,"invitations/"), [], format="json").status_code == 400
+
+
+def test_invitation_response_is_not_cacheable(tenants):
+    a, _, org, _ = tenants
+    response = logged(a).post(url(org,"invitations/"), {"email":"private@example.com","role_ids":[org.roles.first().pk]}, format="json")
+    assert response.status_code == 201
+    assert "no-store" in response["Cache-Control"]

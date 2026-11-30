@@ -2,9 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, fireEvent } from '@testing-library/react';
 import App from './App';
 import { post, session } from './auth';
+import { getOrganizations } from './organizations';
 
 vi.mock('./auth',()=>({session:vi.fn(),post:vi.fn()}));
-vi.mock('./organizations',()=>({getOrganizations:vi.fn().mockResolvedValue([])}));
+vi.mock('./organizations',()=>({getOrganizations:vi.fn()}));
 afterEach(()=>{cleanup();vi.resetAllMocks();});
 describe('authentication',()=>{
  it('shows a compact login and password toggle',async()=>{
@@ -31,6 +32,7 @@ describe('authentication',()=>{
   expect((screen.getByLabelText('E-mail',{exact:false}) as HTMLInputElement).required).toBe(true);
  });
  it('restores the session',async()=>{
+  vi.mocked(getOrganizations).mockResolvedValue([]);
   vi.mocked(session).mockResolvedValue({state:'authenticated',user:{id:1,name:'Démo',account_type:'owner',mfa_enabled:true}});render(<App/>);
   expect(await screen.findByText('Bienvenue, Démo')).toBeTruthy();
  });

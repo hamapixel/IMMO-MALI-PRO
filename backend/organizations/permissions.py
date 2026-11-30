@@ -2,12 +2,13 @@ from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.permissions import BasePermission
 from .models import Membership
 from .services import has_permission
+from accounts.security import IsFullyAuthenticated
 
 
 class OrganizationPermission(BasePermission):
     """Use alongside IsFullyAuthenticated; views must scope object queries too."""
     def has_permission(self, request, view):
-        if not request.user.is_authenticated:
+        if not IsFullyAuthenticated().has_permission(request, view):
             return False
         org_id = view.kwargs.get("org_id")
         member = Membership.objects.select_related("organization", "user").filter(
