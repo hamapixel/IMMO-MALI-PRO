@@ -18,6 +18,14 @@ describe('P07 client directory',()=>{
   fireEvent.click(screen.getByRole('button',{name:'Enregistrer'}));
   await waitFor(()=>expect(clientMutate).toHaveBeenCalledWith('org/landlord/',expect.objectContaining({kind:'person',first_name:'Moussa',last_name:'Traoré'}),'POST'));
  });
+ it('explains the official company name in plain French',()=>{
+  vi.mocked(clientGet).mockResolvedValue({items:[],count:0,page:1,pages:1});
+  render(<ClientPanel org={org} tab="landlords"/>);
+  fireEvent.click(screen.getByRole('button',{name:'Nouveau bailleur'}));
+  fireEvent.change(screen.getByLabelText('Type de client'),{target:{value:'company'}});
+  expect(screen.getByLabelText(/Nom officiel de l’entreprise/)).toBeTruthy();
+  expect(screen.queryByLabelText('Prénom')).toBeNull();
+ });
  it('hides creation for a read-only tenant agent',async()=>{
   vi.mocked(clientGet).mockResolvedValue({items:[],count:0,page:1,pages:1});
   render(<ClientPanel org={{...org,is_owner:false,permissions:['tenant.view']}} tab="tenants"/>);
