@@ -62,7 +62,7 @@ def phone_number(value):
 
 
 def public_user(user):
-    return {"id": user.pk, "name": user.display_name or user.get_full_name() or "Compte", "account_type": "superadmin" if user.is_superuser else user.account_type, "mfa_enabled": user.mfa_enabled}
+    return {"id": user.pk, "name": user.display_name or user.get_full_name() or (user.username if user.is_superuser else "Compte"), "account_type": "superadmin" if user.is_superuser else user.account_type, "mfa_enabled": user.mfa_enabled}
 
 
 def pending_user(request):

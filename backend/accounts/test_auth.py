@@ -75,8 +75,15 @@ def test_professional_mfa_required(kind):
 def test_superuser_cannot_bypass_mfa():
     c = Client()
     User.objects.create_superuser(username="admin-demo", email="admin@example.com", password=PASSWORD)
-    assert post(c, "login/", {"identity": "admin-demo", "password": PASSWORD}).json()["state"] == "enroll"
+    response = post(c, "login/", {"identity": "admin-demo", "password": PASSWORD})
+    assert response.json()["state"] == "enroll"
     assert "_auth_user_id" not in c.session
+    code = pyotp.TOTP(response.json()["secret"]).now()
+    result = post(c, "mfa/verify/", {"code": code})
+    assert result.status_code == 200
+    assert result.json()["user"]["name"] == "admin-demo"
+    assert result.json()["user"]["account_type"] == "superadmin"
+    assert c.get(BASE + "session/").json()["user"]["name"] == "admin-demo"
 
 
 def test_public_registration_cannot_set_privileges():
