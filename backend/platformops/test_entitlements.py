@@ -103,3 +103,51 @@ def test_expiry_does_not_expand_capabilities(setup):
     assert assign(c,org,p).status_code == 200
     Subscription.objects.filter(organization=org).update(starts_on=timezone.localdate()-timedelta(days=2),ends_on=timezone.localdate()-timedelta(days=1))
     assert "land.sell" not in permission_codes(org.memberships.get(user=founder))
+
+
+def test_public_catalog_requires_explicit_publication_and_active_status(setup):
+    c, founder, org = setup
+    data = {"name":"Pro annuel","monthly_xof":12000,"annual_xof":110000,"pricing_kind":"paid","trial_days":14,"published":False,"max_parcels":50,"max_lots":100,"max_roles":5}
+    assert c.post(BASE+"plans/",{**data,"annual_xof":0},format="json").status_code == 400
+    assert c.post(BASE+"plans/",{**data,"pricing_kind":"free"},format="json").status_code == 400
+    assert c.post(BASE+"plans/",{**data,"max_roles":3},format="json").status_code == 400
+    r=c.post(BASE+"plans/",data,format="json")
+    assert r.status_code == 201
+    p=Plan.objects.get(pk=r.json()["id"])
+    public=APIClient()
+    assert public.get(BASE+"public/plans/").json()["count"] == 0
+    assert public.get(BASE+"plans/").status_code == 403
+    assert assign(c,org,p).status_code == 200
+    assert c.patch(BASE+f"plans/{p.pk}/",{"published":True},format="json").status_code == 200
+    offers=public.get(BASE+"public/plans/").json()["items"]
+    assert len(offers)==1
+    assert offers[0]["annual_xof"]==110000
+    assert offers[0]["max_parcels"]==50
+    assert "founder" not in offers[0]
+    assert c.patch(BASE+f"plans/{p.pk}/",{"active":False},format="json").status_code == 200
+    assert public.get(BASE+"public/plans/").json()["count"]==0
+
+
+def test_free_and_quote_prices(setup):
+    c, _, _ = setup
+    for kind in ("free","quote"):
+        r=c.post(BASE+"plans/",{"name":kind,"monthly_xof":0,"pricing_kind":kind,"trial_days":0,"published":True},format="json")
+        assert r.status_code == 201
+        assert r.json()["pricing_kind"] == kind
+        assert r.json()["annual_xof"] is None
+    assert APIClient().get(BASE+"public/plans/").json()["count"] == 2
+
+
+def test_role_quota_counts_four_initial_roles(setup):
+    c, founder, org = setup
+    p=Plan.objects.create(name="Limité",monthly_xof=1000,max_roles=5)
+    assert assign(c,org,p).status_code == 200
+    director=client(founder)
+    url=f"/api/v1/organizations/{org.pk}/roles/"
+    assert org.roles.count()==4
+    assert director.post(url,{"name":"Terrain","permissions":["property.view"]},format="json").status_code==201
+    assert director.post(url,{"name":"Autre","permissions":[]},format="json").status_code==400
+    assert org.roles.count()==5
+    smaller=Plan.objects.create(name="Quatre",monthly_xof=1000,max_roles=4)
+    assert assign(c,org,smaller).status_code==400
+    assert director.get(BASE+f"my/{org.pk}/plan/").json()["used_roles"]==5
