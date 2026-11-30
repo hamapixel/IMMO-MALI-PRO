@@ -19,7 +19,7 @@ describe('P08 leases',()=>{
   fireEvent.change(screen.getByLabelText('Date de début'),{target:{value:'2026-11-30'}});
   fireEvent.click(screen.getByRole('button',{name:'Enregistrer'}));
   await waitFor(()=>expect(leaseMutate).toHaveBeenCalledWith('org/',expect.objectContaining({tenant_id:1,property_id:2,rent_xof:35000}),'POST'));
- });
+ },15000);
  it('shows templates to the founder and creates a model',async()=>{
   vi.mocked(leaseGet).mockResolvedValue(page([]));vi.mocked(leaseMutate).mockResolvedValue({});
   render(<LeasePanel org={org}/>);

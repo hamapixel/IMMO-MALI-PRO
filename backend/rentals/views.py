@@ -165,6 +165,8 @@ def operations(request,org_id,lease_id):
                 o=Operation.objects.create(lease=l,due=due,request_key=d["request_key"],kind=kind,amount=amount,method=d["method"],note=note,external_reference=d.get("external_reference",""),actor=request.user)
         except IntegrityError:
             raise ValidationError("Clé d’opération déjà utilisée.")
+        from cashbook.services import post_rental
+        post_rental(o)
         audit(org,request.user,"rent.operation_created",o.pk,{"kind":kind,"amount":amount,"lease_id":l.pk})
     return Response(operation_data(o),status=201)
 
@@ -184,6 +186,8 @@ def reverse(request,org_id,operation_id):
         check_void(o)
         o.voided_at=timezone.now();o.voided_by=request.user;o.void_reason=reason
         o.save(update_fields=["voided_at","voided_by","void_reason"])
+        from cashbook.services import reverse_rental
+        reverse_rental(o)
         audit(org,request.user,"rent.operation_reversed",o.pk,{"reason":reason})
     return Response(operation_data(o))
 
