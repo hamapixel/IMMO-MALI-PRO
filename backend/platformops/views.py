@@ -426,12 +426,12 @@ def assign_subscription(request,org_id):
             raise ValidationError({"detail":"La formule ne couvre pas les collaborateurs actifs et invitations en cours. Réduisez leur nombre avant attribution."})
         if p.max_roles is not None and org.roles.count() > p.max_roles:
             raise ValidationError({"detail":"La formule ne couvre pas les rôles existants."})
-        from properties.services import usage
+        from clients.services import usage
         counts = usage(org)
-        for key in ("max_agencies","max_properties"):
+        for key in ("max_agencies","max_properties","max_clients","max_contracts","max_documents"):
             limit = getattr(p,key)
             if limit is not None and counts[key] > limit:
-                raise ValidationError({"detail":"La formule ne couvre pas le patrimoine ou les succursales existants."})
+                raise ValidationError({"detail":"La formule ne couvre pas les capacités métier déjà utilisées."})
         s,created = Subscription.objects.update_or_create(organization=org,defaults={"plan":p,"starts_on":starts,"ends_on":ends})
         log(request.user,"subscription.assigned",org.pk,{"plan":p.pk,"starts_on":str(starts),"ends_on":str(ends),"reason":reason})
         audit(org,request.user,"subscription.assigned",org.pk,{"plan":p.name,"starts_on":str(starts),"ends_on":str(ends)})
