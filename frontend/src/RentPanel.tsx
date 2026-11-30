@@ -58,7 +58,7 @@ function HistoryPanel({base,lease,org,changed}:{base:string;lease:LeaseInfo;org:
 export default function RentPanel({org}:{org:Organization}){
  const base=org.id+'/';const [tab,setTab]=useState<'dues'|'leases'>('dues'),[q,setQ]=useState(''),[status,setStatus]=useState(''),[page,setPage]=useState(1),[rev,setRev]=useState(0),[payment,setPayment]=useState<Payment|null>(null),[history,setHistory]=useState<LeaseInfo|null>(null),[error,setError]=useState(''),[notice,setNotice]=useState(''),[syncing,setSyncing]=useState<number|null>(null),[range,setRange]=useState<DateRange|null>(null);
  const canCollect=org.permissions.includes('rent.collect'),canReverse=org.permissions.includes('rent.reverse');
- const dateParams=range?{start:range.start,end:range.end}:{};
+ const dateParams:Record<string,string>=range?{start:range.start,end:range.end}:{};
  const stats=useLoad<Summary>(base+'summary/?'+new URLSearchParams({q,...dateParams}),rev),list=useLoad<Page<Due|Account>>(base+tab+'/?'+new URLSearchParams({q,page:String(page),...(tab==='dues'?{status,...dateParams}:{})}),rev);
  const recovery=stats.data?.expected?Math.round(stats.data.paid/stats.data.expected*100):0;
  const refresh=()=>setRev(x=>x+1);
