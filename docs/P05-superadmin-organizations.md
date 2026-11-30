@@ -1,0 +1,10 @@
+# P05 — Superadministration et organisations
+- Dashboard réel : agences, propriétaires, utilisateurs, organisations actives, dossiers, abonnements administratifs, inscriptions sur 7 jours.
+- API plateforme réservées au superadmin avec MFA, sans accès aux données métier locatives ou financières des organisations.
+- Recherche, pagination serveur, suspension/réactivation motivée des organisations et utilisateurs. Comptes staff/superadmin protégés. Changement de statut utilisateur invalide les anciennes sessions via auth_version.
+- Dossier administratif du fondateur : adresse, référence facultative, maximum six PDF de 2 Mio chacun, stockage privé PostgreSQL, soumission, décision motivée et resoumission après rejet. Pas de liste réglementaire imposée à ce stade. Le statut de vérification ne bloque pas encore l'activité automatiquement ; la suspension est indépendante.
+- Téléchargements en pièce jointe et journal d'accès. La signature PDF n'est pas une analyse antivirus : avant production, quotas HTTP au proxy, stockage objet privé, chiffrement/rotation, analyse antivirus, contrôle documentaire, rétention et sauvegarde sont à finaliser. Utiliser uniquement des pièces fictives en développement.
+- Formules configurables en FCFA, essai indicatif et attribution manuelle d'une période. Pas de facturation, encaissement, renouvellement automatique, restriction d'accès ou revenu calculé. P20 : moteur d'abonnements, historique et paiements réels.
+- Profil superadmin : nom affiché et changement de mot de passe avec invalidation des sessions, MFA conservé. Photo, vérification des contacts, gestion appareils et récupération MFA restent à compléter.
+- Journal d'audit plateforme séparé. Les décisions sont visibles dans le dossier, pas de notifications push ni centre de notifications (P18). Modération annonces en P16, support temporaire et sécurité production à leurs phases.
+- Vérifier migrations, tests backend/frontend, build, CI et parcours réels avant fusion. Aucun document réel nécessaire pour les tests.

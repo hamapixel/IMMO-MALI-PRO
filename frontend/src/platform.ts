@@ -27,5 +27,5 @@ export async function platformMutate<T>(path:string,data:object,method:'POST'|'P
  return parse(await fetch(base+path,{method,credentials:'same-origin',cache:'no-store',headers,body:multipart?data:JSON.stringify(data)}));
 }
 export const documentUrl=(path:string)=>base+path;
-export const statusLabel=(status:string)=>({draft:'À compléter',submitted:'À vérifier',approved:'Vérifié',rejected:'À corriger',active:'Actif',expired:'Expiré',scheduled:'Programmé'}[status]??status);
+export const statusLabel=(status:string)=>(({draft:'À compléter',submitted:'À vérifier',approved:'Vérifié',rejected:'À corriger',active:'Actif',expired:'Expiré',scheduled:'Programmé'} as Record<string,string>)[status]??status);
 export const money=(value:number)=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0}).format(value)+' FCFA';

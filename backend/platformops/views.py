@@ -262,6 +262,8 @@ def own_document(request,org_id,doc_id):
 @permission_classes([PlatformAdmin])
 def admin_document(request,org_id,doc_id):
     # Download access is itself audited.
+    if not Evidence.objects.filter(pk=doc_id,dossier__organization_id=org_id,dossier__status__in=["submitted","approved","rejected"]).exists():
+        raise NotFound()
     response = attachment(org_id,doc_id)
     log(request.user,"verification.document_downloaded",org_id,{"document_id":doc_id})
     return response
@@ -312,7 +314,13 @@ def review_dossier(request,org_id):
 @permission_classes([PlatformAdmin])
 def plans(request):
     if request.method == "GET":
-        return paginated(request,Plan.objects.order_by("name","id"),plan_data)
+        qs = Plan.objects.order_by("name","id")
+        if request.query_params.get("active") == "1":
+            qs = qs.filter(active=True)
+        q = request.query_params.get("q","").strip()[:100]
+        if q:
+            qs = qs.filter(name__icontains=q)
+        return paginated(request,qs,plan_data)
     data = object_payload(request)
     name = clean_text(data,"name",80,True)
     price = integer(data,"monthly_xof",100000000)
@@ -394,7 +402,9 @@ def profile(request):
 @permission_classes([PlatformAdmin])
 def change_password(request):
     data = object_payload(request)
-    current = clean_text(data,"current_password",128,True)
+    current = data.get("current_password")
+    if not isinstance(current,str) or not 1 <= len(current) <= 128:
+        raise ValidationError({"detail":"Mot de passe actuel invalide."})
     new = data.get("password")
     if not isinstance(new,str) or len(new)>128:
         raise ValidationError({"detail":"Mot de passe invalide."})
@@ -402,7 +412,7 @@ def change_password(request):
         return Response({"detail":"Trop de tentatives."},status=429)
     with transaction.atomic():
         u = User.objects.select_for_update().get(pk=request.user.pk)
-        if not u.check_password(data.get("current_password")):
+        if not u.check_password(current):
             raise ValidationError({"detail":"Mot de passe actuel incorrect."})
         try:
             validate_password(new,u)
