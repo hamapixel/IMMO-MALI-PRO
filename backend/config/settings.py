@@ -31,6 +31,7 @@ DATABASES = {"default": {
     "PASSWORD": os.getenv("POSTGRES_PASSWORD", ""),
     "HOST": os.getenv("POSTGRES_HOST", "db"),
     "PORT": 5432,
+    "OPTIONS": {"connect_timeout": 3},
 }}
 AUTH_USER_MODEL = "accounts.User"
 AUTH_PASSWORD_VALIDATORS = [
