@@ -428,7 +428,7 @@ def assign_subscription(request,org_id):
             raise ValidationError({"detail":"La formule ne couvre pas les rôles existants."})
         from clients.services import usage
         counts = usage(org)
-        for key in ("max_agencies","max_properties","max_clients","max_contracts","max_documents"):
+        for key in ("max_agencies","max_properties","max_clients","max_contracts","max_documents","max_leases","max_templates"):
             limit = getattr(p,key)
             if limit is not None and counts[key] > limit:
                 raise ValidationError({"detail":"La formule ne couvre pas les capacités métier déjà utilisées."})
@@ -494,7 +494,7 @@ def own_plan(request,org_id):
     org,_ = require_member(request,org_id,owner=True)
     p = plan_for(org)
     s = Subscription.objects.select_related("plan").filter(organization=org).first()
-    from properties.services import usage
+    from clients.services import usage
     return Response({"subscription":subscription_data(s) if s else None,"effective_plan":plan_data(p) if p else None,"used_agents":used_seats(org),"used_roles":org.roles.count(), "usage": usage(org)})
 
 @never_cache
