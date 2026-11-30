@@ -42,6 +42,8 @@ def post_manual(o,actor):
         if CashDay.objects.filter(branch=o.branch).exists():
             raise ValidationError("Les fonds initiaux doivent être saisis avant la première ouverture de caisse.")
     else:
+        if (o.method=="cash" or o.kind=="transfer" and o.destination=="cash") and not CashDay.objects.filter(branch=o.branch,day=timezone.localdate(),closed_at__isnull=True).exists():
+            raise ValidationError("Ouvrez la caisse espèces avant cette opération.")
         guard_cash(o.branch,o.method)
         if o.kind=="transfer": guard_cash(o.branch,o.destination)
     amount=-o.amount if o.kind in ("expense","transfer") else o.amount

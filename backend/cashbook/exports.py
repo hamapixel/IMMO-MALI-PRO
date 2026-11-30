@@ -50,3 +50,17 @@ def print_report(org,a,b,rows,paper):
     response["Content-Security-Policy"]="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     response["X-Content-Type-Options"]="nosniff"
     return response
+
+def print_day(org,d):
+    labels=[("Agence",d["branch"]),("Journée",d["day"]),("Ouverte par",d["opened_by"]),("Clôturée par",d["closed_by"]),
+            ("Date de clôture",timezone.localtime(d["closed_at"]).strftime("%d/%m/%Y %H:%M")),
+            ("Solde théorique à l'ouverture",d["opening_expected"]),("Espèces comptées à l'ouverture",d["opening_count"]),
+            ("Écart à l'ouverture",d["opening_difference"]),("Motif d'ouverture",d["opening_reason"] or "—"),
+            ("Solde théorique à la clôture",d["expected"]),("Espèces comptées à la clôture",d["closing_count"]),
+            ("Écart à la clôture",d["closing_difference"]),("Motif de clôture",d["closing_reason"] or "—")]
+    cells=format_html_join("","<tr><th>{}</th><td>{}</td></tr>",((k,f"{v:,}".replace(","," ")+" FCFA" if isinstance(v,int) else v) for k,v in labels))
+    html=format_html("""<!doctype html><html lang="fr"><meta charset="utf-8"><title>Clôture de caisse</title><style>@page{{size:A4 portrait;margin:15mm}}body{{font:14px system-ui,sans-serif;color:#16332d;max-width:700px;margin:20px auto}}h1{{border-bottom:2px solid #103d35;padding-bottom:10px}}table{{width:100%;border-collapse:collapse}}th,td{{padding:10px;border-bottom:1px solid #ccd7d0;text-align:left;overflow-wrap:anywhere}}th{{width:50%;font-weight:500}}@media print{{body{{margin:0}}.screen{{display:none}}}}</style><body><p class="screen">Ctrl+P pour imprimer ou enregistrer en PDF.</p><h1>{} — Clôture de caisse espèces</h1><p>Rapport de rapprochement. Les écarts constatés n’ajustent pas automatiquement le journal.</p><table>{}</table><p>Signature du responsable : _____________________</p></body></html>""",org,cells)
+    r=HttpResponse(html,content_type="text/html; charset=utf-8")
+    r["Content-Security-Policy"]="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    r["X-Content-Type-Options"]="nosniff"
+    return r

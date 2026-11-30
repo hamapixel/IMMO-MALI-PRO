@@ -14,7 +14,7 @@ from properties.views import checked, founder, page, parse
 from properties.models import Branch
 from .models import CashDay, ManualOperation, Entry, METHODS, CATEGORIES
 from .services import balance, post_manual, reverse_manual
-from .exports import print_report, excel_report
+from .exports import print_report, excel_report, print_day
 
 EXPENSES={k for k,_ in CATEGORIES}-{ "other_income","transfer","opening" }
 ACCESS={"cash.view","cash.manage","expense.create","expense.approve","report.financial"}
@@ -108,27 +108,32 @@ def manual_data(o):
             "actor":o.actor.display_name or o.actor.username,"created_at":o.created_at,"decision_reason":o.decision_reason,
             "decided_at":o.decided_at}
 
+def today_or_open(b):
+    return b.cash_days.filter(closed_at__isnull=True).order_by("day").first() or b.cash_days.filter(day=timezone.localdate()).first()
+
 def day_data(b,d):
     if not d: return {"branch_id":b.pk,"branch":b.name,"day":timezone.localdate(),"state":"not_open","expected":balance(b,"cash")}
     return {"branch_id":b.pk,"branch":b.name,"day":d.day,"state":"closed" if d.closed_at else "open","opening_count":d.opening_count,
             "opening_expected":d.opening_expected,"opening_difference":d.opening_count-d.opening_expected,"opening_reason":d.opening_reason,
             "expected":d.closing_expected if d.closed_at else balance(b,"cash"),"closing_count":d.closing_count,
-            "closing_difference":d.closing_count-d.closing_expected if d.closed_at else None,"closing_reason":d.closing_reason}
+            "closing_difference":d.closing_count-d.closing_expected if d.closed_at else None,"closing_reason":d.closing_reason,"opened_at":d.opened_at,"closed_at":d.closed_at,"opened_by":d.opened_by.display_name or d.opened_by.username,"closed_by":(d.closed_by.display_name or d.closed_by.username) if d.closed_by else ""}
 
 @never_cache
 @api_view(["GET"])
+@transaction.atomic
 def overview(request,org_id):
-    org,m,_=access(request,org_id)
+    org,m,_=access(request,org_id,lock=True)
     bs=selected(request,org,m);a,b=daterange(request)
     qs=Entry.objects.filter(branch__in=bs)
     period=qs.filter(event_at__date__range=(a,b))
     accounts=[{"method":k,"label":label,"balance":total(qs.filter(method=k)),
                "opening":total(qs.filter(method=k,event_at__date__lt=a)),"closing":total(qs.filter(method=k,event_at__date__lte=b))}
               for k,label in METHODS]
-    return Response({**stats(period),"accounts":accounts,"initial":total(qs.filter(event_at__date__lt=a)),
+    breakdown=[{"category":k,"label":label,"net":total(period.filter(category__in=keys))} for k,label,keys in [("rent","Loyers encaissés (nets des corrections)",["rent"]),("deposit","Flux de cautions (nets des restitutions)",["deposit","refund_deposit"]),("advance","Flux d’avances (nets des restitutions)",["advance","refund_advance"]),("other_income","Autres recettes (nettes)",["other_income"])]]
+    return Response({**stats(period),"breakdown":breakdown,"accounts":accounts,"initial":total(qs.filter(event_at__date__lt=a)),
                      "closing":total(qs.filter(event_at__date__lte=b)),"current":total(qs),
                      "branches":[{"id":x.pk,"name":x.name,"active":x.active} for x in branches(org,m).order_by("-is_main","name")],
-                     "days":[day_data(x,x.cash_days.filter(day=timezone.localdate()).first()) for x in bs.filter(active=True).order_by("name")]})
+                     "days":[day_data(x,today_or_open(x)) for x in bs.filter(Q(active=True)|Q(cash_days__closed_at__isnull=True,cash_days__isnull=False)).distinct().order_by("name")]})
 
 @never_cache
 @api_view(["GET"])
@@ -243,8 +248,9 @@ def decide(request,org_id,operation_id):
 
 @never_cache
 @api_view(["GET"])
+@transaction.atomic
 def report(request,org_id):
-    org,m,_=access(request,org_id,"report.financial")
+    org,m,_=access(request,org_id,"report.financial",True)
     bs=selected(request,org,m);a,b=daterange(request)
     qs=filtered(request,bs).select_related("branch","actor","manual","rental__lease__property").order_by("event_at","id")
     if qs.count()>10000: raise ValidationError("Réduisez la période : 10 000 écritures maximum par export.")
@@ -254,3 +260,16 @@ def report(request,org_id):
     paper=request.query_params.get("paper","portrait")
     if paper not in ("portrait","landscape"): raise ValidationError("Orientation invalide.")
     return print_report(org.name,a,b,rows,paper)
+
+@never_cache
+@api_view(["GET"])
+@transaction.atomic
+def day_report(request,org_id,branch_id,day):
+    org,m,_=access(request,org_id,"report.financial",True)
+    b=branch_for(org,m,branch_id)
+    try: target=date.fromisoformat(day)
+    except ValueError: raise NotFound()
+    obj=b.cash_days.filter(day=target,closed_at__isnull=False).first()
+    if not obj: raise NotFound()
+    audit(org,request.user,"cash.day_report_printed",obj.pk)
+    return print_day(org.name,day_data(b,obj))
