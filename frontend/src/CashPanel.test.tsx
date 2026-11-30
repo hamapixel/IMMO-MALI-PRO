@@ -13,7 +13,7 @@ function setup(){vi.mocked(cashGet).mockImplementation(async path=>path.includes
 describe('P10 cashbook',()=>{
  it('requires an opening discrepancy reason',async()=>{
   setup();render(<CashPanel org={org}/>);
-  fireEvent.click(await screen.findByRole('button',{name:'Ouvrir',exact:true}));
+  fireEvent.click(await screen.findByRole('button',{name:'Ouvrir'}));
   fireEvent.change(screen.getByLabelText('Espèces réellement comptées (FCFA)'),{target:{value:'49000'}});
   expect((screen.getByRole('button',{name:'Ouvrir la caisse'}) as HTMLButtonElement).disabled).toBe(true);
   fireEvent.change(screen.getByLabelText('Motif obligatoire'),{target:{value:'Comptage réel'}});
@@ -22,16 +22,16 @@ describe('P10 cashbook',()=>{
  });
  it('submits a transfer with distinct accounts',async()=>{
   setup();render(<CashPanel org={org}/>);
-  fireEvent.click(await screen.findByRole('button',{name:'Transfert',exact:true}));
+  fireEvent.click(await screen.findByRole('button',{name:'Transfert'}));
   fireEvent.change(screen.getByLabelText('Montant (FCFA)'),{target:{value:'12000'}});
   fireEvent.change(screen.getByLabelText('Libellé / motif'),{target:{value:'Dépôt OM'}});
-  fireEvent.click(screen.getByRole('button',{name:'Confirmer',exact:true}));
+  fireEvent.click(screen.getByRole('button',{name:'Confirmer'}));
   await waitFor(()=>expect(cashMutate).toHaveBeenCalledWith('org/branches/1/manual/',expect.objectContaining({kind:'transfer',method:'cash',destination:'om',amount:12000})));
  });
  it('does not expose writes or reports to a viewer',async()=>{
   setup();render(<CashPanel org={{...org,permissions:['cash.view']}}/>);
   await screen.findByText('Comptes financiers');
-  expect(screen.queryByRole('button',{name:'Ouvrir',exact:true})).toBeNull();
+  expect(screen.queryByRole('button',{name:'Ouvrir'})).toBeNull();
   expect(screen.queryByRole('button',{name:'Nouvelle dépense'})).toBeNull();
   expect(screen.queryByRole('link',{name:'Excel'})).toBeNull();
  });

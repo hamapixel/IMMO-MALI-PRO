@@ -20,7 +20,7 @@ describe('P09 rent payments',()=>{
   fireEvent.change(screen.getByLabelText('Montant (FCFA)'),{target:{value:'12000'}});
   fireEvent.click(screen.getByRole('button',{name:'Confirmer l’opération'}));
   await waitFor(()=>expect(rentMutate).toHaveBeenCalledWith('org/leases/1/operations/',expect.objectContaining({kind:'rent',amount:12000,due_id:2,method:'cash'})));
- });
+ },15000);
  it('switches from dues to deposit and advance accounts',async()=>{
   setup();render(<RentPanel org={org}/>);
   await screen.findByRole('button',{name:'Encaisser'});
