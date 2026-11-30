@@ -1,2 +1,3 @@
 import AuthPage from './AuthPage';
-export default function App(){return <AuthPage/>;}
+import {DeviceProvider,OnlineGate} from './DeviceControls';
+export default function App(){return <DeviceProvider><OnlineGate><AuthPage/></OnlineGate></DeviceProvider>;}
