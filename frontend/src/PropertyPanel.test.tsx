@@ -15,11 +15,25 @@ describe('P06 property inventory',()=>{
   const button=await screen.findByRole('button',{name:'Nouveau bien'});
   await waitFor(()=>expect(button.hasAttribute('disabled')).toBe(false));
   fireEvent.click(button);
+  expect(screen.getByRole('dialog',{name:'Nouveau bien'}).classList.contains('premium-dialog-wide')).toBe(true);
+  expect(screen.getByRole('region',{name:'Informations générales'})).toBeTruthy();
+  expect(screen.getByRole('region',{name:'Localisation et détails'})).toBeTruthy();
   fireEvent.change(screen.getByLabelText('Nom du bien'),{target:{value:'Villa test'}});
   fireEvent.change(screen.getByLabelText('Région'),{target:{value:'Bamako'}});
   fireEvent.change(screen.getByLabelText('Ville',{exact:true}),{target:{value:'Bamako'}});
   fireEvent.click(screen.getByRole('button',{name:'Enregistrer'}));
   await waitFor(()=>expect(propertyMutate).toHaveBeenCalledWith('org/',expect.objectContaining({name:'Villa test',branch_id:1,city:'Bamako'}),'POST'));
+ });
+ it('cancels the wide property form without sending data',async()=>{
+  vi.mocked(propertyGet).mockImplementation(async(path)=>path.endsWith('context/')?{branches:[branch],owner:true}:{items:[],count:0,page:1,pages:1});
+  render(<PropertyPanel org={org} tab="properties"/>);
+  const button=await screen.findByRole('button',{name:'Nouveau bien'});
+  await waitFor(()=>expect(button.hasAttribute('disabled')).toBe(false));
+  fireEvent.click(button);
+  fireEvent.change(screen.getByLabelText('Nom du bien'),{target:{value:'Brouillon'}});
+  fireEvent.click(screen.getByRole('button',{name:'Annuler'}));
+  expect(screen.queryByRole('dialog',{name:'Nouveau bien'})).toBeNull();
+  expect(propertyMutate).not.toHaveBeenCalled();
  });
  it('does not display creation to a read-only agent',async()=>{
   vi.mocked(propertyGet).mockImplementation(async(path)=>path.endsWith('context/')?{branches:[],owner:false}:{items:[],count:0,page:1,pages:1});

@@ -7,10 +7,10 @@ type Device={theme:Theme;toggleTheme:()=>void;online:boolean;installed:boolean;i
 const DeviceContext=createContext<Device>({theme:'light',toggleTheme:()=>{},online:true,installed:true,install:()=>{}});
 function isStandalone(){return (typeof window.matchMedia==='function'&&window.matchMedia('(display-mode: standalone)').matches)||(navigator as Navigator&{standalone?:boolean}).standalone===true;}
 
-export function Modal({title,children,onClose}:{title:string;children:ReactNode;onClose:()=>void}){
+export function Modal({title,children,onClose,wide=false}:{title:string;children:ReactNode;onClose:()=>void;wide?:boolean}){
  const ref=useRef<HTMLDialogElement>(null);
  useEffect(()=>{const dialog=ref.current;if(dialog&&!dialog.open){if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','');}return()=>{if(dialog?.open&&typeof dialog.close==='function')dialog.close();};},[]);
- return <dialog ref={ref} className="premium-dialog" aria-label={title} onCancel={e=>{e.preventDefault();onClose();}}><div className="dialog-heading"><h2>{title}</h2><button type="button" className="icon-button" aria-label="Fermer" onClick={onClose}><X size={20}/></button></div>{children}</dialog>;
+ return <dialog ref={ref} className={wide?"premium-dialog premium-dialog-wide":"premium-dialog"} aria-label={title} onCancel={e=>{e.preventDefault();onClose();}}><div className="dialog-heading"><h2>{title}</h2><button type="button" className="icon-button" aria-label="Fermer" onClick={onClose}><X size={20}/></button></div>{children}</dialog>;
 }
 export function DeviceProvider({children}:{children:ReactNode}){
  const online=useOnline();
