@@ -102,14 +102,14 @@ def apply_input(l,org,m,d):
         if (l.tenant_id,l.property_id,l.unit_id)!=(old.tenant_id,old.property_id,old.unit_id):
             raise ValidationError("Le renouvellement conserve le locataire et le bien.")
         if old.ends_on is None and old.closed_on is None: raise ValidationError("Terminez le bail sans durée avant renouvellement.")
-        if l.starts_on<=max(x for x in [old.ends_on,old.closed_on] if x is not None): raise ValidationError("Le renouvellement doit commencer après le bail précédent.")
+        if l.starts_on<=(old.closed_on or old.ends_on): raise ValidationError("Le renouvellement doit commencer après le bail précédent.")
 
 def snapshot(l,org):
     t=l.template
     return {"organization":org.name,"header":t.header if t else "","logo":t.logo if t else "","clauses":t.clauses if t else "",
             "tenant":client_name(l.tenant),"tenant_address":l.tenant.address,"property":l.property.name,"unit":l.unit.name if l.unit else None,
             "address":" · ".join(filter(None,[l.property.region,l.property.city,l.property.commune,l.property.district,l.property.landmark])),
-            "landlord":client_name(l.mandate.ownership.client) if l.mandate_id else org.name}
+            "landlord":client_name(l.mandate.ownership.client) if l.mandate_id else ("À confirmer lors de la validation du mandat" if org.kind=="agency" else org.name)}
 
 @never_cache
 @api_view(["GET","POST"])
@@ -158,6 +158,12 @@ def transition(request,org_id,lease_id):
             if (active.filter(Q(unit__isnull=True)|Q(unit_id=l.unit_id)).exists() if l.unit_id else active.exists()):
                 raise ValidationError("Un bail actif existe déjà.")
             if l.previous_id and l.previous.status!="ended": raise ValidationError("Terminez le bail précédent.")
+            if l.previous_id and l.previous.closed_on and l.starts_on<=l.previous.closed_on: raise ValidationError("Le renouvellement doit débuter après la clôture du bail précédent.")
+            history=Lease.objects.filter(organization=org,property=l.property,status="ended",closed_on__gte=l.starts_on)
+            if l.unit_id: history=history.filter(Q(unit__isnull=True)|Q(unit_id=l.unit_id))
+            if l.ends_on: history=history.filter(starts_on__lte=l.ends_on)
+            if history.exists():
+                raise ValidationError("La période chevauche un bail déjà terminé.")
             if org.kind=="agency":
                 l.mandate=Mandate.objects.filter(organization=org,ownership__property=l.property,ownership__client__organization=org,ownership__client__active=True,status="active",starts_on__lte=today).filter(Q(ends_on__isnull=True)|Q(ends_on__gte=today)).first()
                 if not l.mandate: raise ValidationError("Un mandat actif et non expiré est requis pour ce bien.")
@@ -192,7 +198,10 @@ def units(request,org_id,property_id):
     org,m=access(request,org_id)
     p=visible(org,m).filter(pk=property_id).first()
     if not p: raise NotFound()
-    return page(request,p.units.order_by("name","id"),lambda u:{"id":u.pk,"name":u.name,"status":u.status,"rent_xof":u.rent_xof})
+    qs=p.units.all()
+    q=request.query_params.get("q","").strip()[:100]
+    if q: qs=qs.filter(Q(name__icontains=q)|Q(reference__icontains=q))
+    return page(request,qs.order_by("name","id"),lambda u:{"id":u.pk,"name":u.name,"status":u.status,"rent_xof":u.rent_xof})
 
 @never_cache
 @api_view(["GET"])
