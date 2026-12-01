@@ -15,7 +15,7 @@ function visit(key){
 const entries=Object.keys(manifest).filter(k=>manifest[k].isEntry);
 if(!entries.length)throw new Error('No application entry found.');
 for(const key of entries)visit(key);
-const screens=['PricingPage','PlatformPanel','DossierPanel','MyPlanPanel','PropertyPanel','ClientPanel','LeasePanel','RentPanel','CashPanel','PayoutPanel','LandPanel','SalePanel','OperationsPanel','ClientPortal','ListingPanel','MarketplacePage'];
+const screens=['PricingPage','PlatformPanel','DossierPanel','MyPlanPanel','PropertyPanel','ClientPanel','LeasePanel','RentPanel','CashPanel','PayoutPanel','LandPanel','SalePanel','OperationsPanel','ClientPortal','ListingPanel','MarketplacePage','ReportsPanel'];
 for(const screen of screens){
  const key='src/'+screen+'.tsx';
  if(!manifest[key]?.isDynamicEntry||initial.has(key))throw new Error(screen+' must remain a separately loaded screen.');
