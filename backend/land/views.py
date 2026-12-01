@@ -232,7 +232,7 @@ def detail(request,org_id,parcel_id):
     d=parse(ParcelInput,request,True)
     with transaction.atomic():
         org,m=access(request,org_id,"land.manage",True);p=find_parcel(org,m,parcel_id)
-        if p.status in ("reserved","sold"): raise ValidationError("Parcelle protégée par une réservation ou une vente.")
+        if p.status in ("reserved","selling","sold"): raise ValidationError("Parcelle protégée par une réservation ou une vente.")
         apply_parcel(org,m,p,d);audit(org,request.user,"land.parcel_updated",p.pk)
     return Response(parcel_data(p))
 
@@ -242,7 +242,7 @@ def change_status(request,org_id,parcel_id):
     d=parse(StatusInput,request)
     with transaction.atomic():
         org,m=access(request,org_id,"land.manage",True);p=find_parcel(org,m,parcel_id)
-        if not p.branch.active or p.status in ("reserved","sold") or p.reservations.filter(state="active").exists():
+        if not p.branch.active or p.status in ("reserved","selling","sold") or p.reservations.filter(state="active").exists():
             raise ValidationError("La parcelle ne peut pas changer de statut.")
         if p.status!=d["status"]:
             old=p.status;p.status=d["status"];p.save(update_fields=["status"])
@@ -259,7 +259,7 @@ def reservations(request,org_id):
     state=request.query_params.get("state","")
     if state=="overdue": qs=qs.filter(state="active",expires_on__lt=timezone.localdate())
     elif state:
-        if state not in ("active","released","expired"): raise ValidationError("Statut invalide.")
+        if state not in ("active","released","expired","converted"): raise ValidationError("Statut invalide.")
         qs=qs.filter(state=state)
     return page(request,qs.order_by("-created_at","-id"),reservation_data)
 

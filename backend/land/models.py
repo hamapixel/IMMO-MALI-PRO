@@ -41,7 +41,7 @@ class Parcel(models.Model):
     title_reference = models.CharField(max_length=150,blank=True)
     authorization_reference = models.CharField(max_length=150,blank=True)
     description = models.TextField(blank=True)
-    status = models.CharField(max_length=12,choices=[("available","Disponible"),("reserved","Réservée"),("blocked","Bloquée"),("disputed","Litigieuse"),("sold","Vendue")],default="available")
+    status = models.CharField(max_length=12,choices=[("available","Disponible"),("reserved","Réservée"),("blocked","Bloquée"),("disputed","Litigieuse"),("selling","Sous contrat"),("sold","Vendue")],default="available")
     created_at = models.DateTimeField(auto_now_add=True)
     class Meta:
         constraints = [models.UniqueConstraint(fields=["organization","code"],name="land_parcel_code"), models.CheckConstraint(condition=models.Q(area_m2__gt=0,price_xof__gt=0),name="land_parcel_positive"), models.CheckConstraint(condition=(models.Q(latitude__isnull=True,longitude__isnull=True)|models.Q(latitude__isnull=False,longitude__isnull=False)),name="land_gps_pair")]
@@ -56,7 +56,7 @@ class Reservation(models.Model):
     expires_on = models.DateField()
     snapshot = models.JSONField(default=dict)
     note = models.CharField(max_length=500,blank=True)
-    state = models.CharField(max_length=12,choices=[("active","Active"),("released","Libérée"),("expired","Expirée")],default="active")
+    state = models.CharField(max_length=12,choices=[("active","Active"),("released","Libérée"),("expired","Expirée"),("converted","Convertie en vente")],default="active")
     actor = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT,related_name="land_reservations_created")
     created_at = models.DateTimeField(auto_now_add=True)
     closed_at = models.DateTimeField(null=True,blank=True)

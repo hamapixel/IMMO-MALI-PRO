@@ -23,7 +23,7 @@ class BranchInput(serializers.Serializer):
 class UnitInput(serializers.Serializer):
     name=serializers.CharField(max_length=150)
     kind=serializers.ChoiceField(choices=Unit._meta.get_field("kind").choices)
-    status=serializers.ChoiceField(choices=Unit._meta.get_field("status").choices,required=False)
+    status=serializers.ChoiceField(choices=[(k,v) for k,v in Unit._meta.get_field("status").choices if k not in ("sale_locked","sold")],required=False)
     rent_xof=serializers.IntegerField(min_value=0,max_value=10**12,required=False)
     sale_xof=serializers.IntegerField(min_value=0,max_value=10**12,required=False)
     area_m2=serializers.IntegerField(min_value=1,max_value=100000000,allow_null=True,required=False)
@@ -209,6 +209,9 @@ def detail(request,org_id,property_id):
         org,m=checked(request,org_id,"property.update",lock=True)
         p=prop(org,m,property_id)
         d=parse(PropertyInput,request,True)
+        if p.status in ("sale_locked","sold"): raise ValidationError("Bien protégé par une vente.")
+        if p.sales.filter(state__in=["active","completed"]).exists() and (d.get("branch_id",p.branch_id)!=p.branch_id or d.get("container",p.container)!=p.container):
+            raise ValidationError("Structure et agence protégées par une vente de logement.")
         if "branch_id" in d:
             branch_id=d.pop("branch_id")
             if branch_id!=p.branch_id:
@@ -268,6 +271,7 @@ def unit_update(request,org_id,property_id,unit_id):
         if not u:
             raise NotFound()
         d=parse(UnitInput,request,True)
+        if p.status in ("sale_locked","sold") or u.status in ("sale_locked","sold"): raise ValidationError("Logement protégé par une vente.")
         from leases.models import Lease
         if Lease.objects.filter(organization=org,unit=u,status="active").exists() and d.get("status",u.status)!="occupied":
             raise ValidationError("Le statut du logement est lié à un bail actif.")

@@ -82,7 +82,7 @@ def filtered(request,bs):
         if method not in dict(METHODS): raise ValidationError("Compte invalide.")
         qs=qs.filter(method=method)
     q=request.query_params.get("q","").strip()[:100]
-    if q: qs=qs.filter(Q(label__icontains=q)|Q(manual__note__icontains=q)|Q(rental__note__icontains=q)|Q(manual__reference__icontains=q)|Q(rental__reference__icontains=q)|Q(rental__lease__property__name__icontains=q)|Q(payout__reference__icontains=q)|Q(payout__note__icontains=q)|Q(payout__landlord__first_name__icontains=q)|Q(payout__landlord__last_name__icontains=q)|Q(payout__landlord__company_name__icontains=q))
+    if q: qs=qs.filter(Q(label__icontains=q)|Q(manual__note__icontains=q)|Q(rental__note__icontains=q)|Q(manual__reference__icontains=q)|Q(rental__reference__icontains=q)|Q(rental__lease__property__name__icontains=q)|Q(payout__reference__icontains=q)|Q(payout__note__icontains=q)|Q(payout__landlord__first_name__icontains=q)|Q(payout__landlord__last_name__icontains=q)|Q(payout__landlord__company_name__icontains=q)|Q(sale_operation__reference__icontains=q)|Q(sale_operation__note__icontains=q)|Q(sale_operation__sale__snapshot__asset__icontains=q)|Q(sale_operation__sale__snapshot__buyer__icontains=q)|Q(sale_operation__sale__snapshot__seller__icontains=q))
     return qs
 
 def total(qs):
@@ -98,10 +98,11 @@ def entry_data(e):
     manual=e.manual
     rent=e.rental
     payout=e.payout
+    sale=e.sale_operation
     return {"id":e.pk,"branch":e.branch.name,"method":e.method,"amount":e.amount,"category":e.category,"label":e.label,
-            "reference":str((manual or rent or payout).reference),"event_at":e.event_at,"actor":e.actor.display_name or e.actor.username,
-            "note":(manual or rent or payout).note,"correction":e.leg>=(3 if manual else 2),
-            "source":"manual" if manual else "rental" if rent else "payout","property":rent.lease.property.name if rent else ""}
+            "reference":str((manual or rent or payout or sale).reference),"event_at":e.event_at,"actor":e.actor.display_name or e.actor.username,
+            "note":(manual or rent or payout or sale).note,"correction":e.leg>=(3 if manual else 2),
+            "source":"manual" if manual else "rental" if rent else "payout" if payout else "sale","property":rent.lease.property.name if rent else sale.sale.snapshot["asset"] if sale else ""}
 
 def manual_data(o):
     return {"id":o.pk,"reference":str(o.reference),"branch":o.branch.name,"kind":o.kind,"method":o.method,"destination":o.destination,
@@ -130,7 +131,7 @@ def overview(request,org_id):
     accounts=[{"method":k,"label":label,"balance":total(qs.filter(method=k)),
                "opening":total(qs.filter(method=k,event_at__date__lt=a)),"closing":total(qs.filter(method=k,event_at__date__lte=b))}
               for k,label in METHODS]
-    breakdown=[{"category":k,"label":label,"net":total(period.filter(category__in=keys))} for k,label,keys in [("rent","Loyers encaissés (nets des corrections)",["rent"]),("deposit","Flux de cautions (nets des restitutions)",["deposit","refund_deposit"]),("advance","Flux d’avances (nets des restitutions)",["advance","refund_advance"]),("other_income","Autres recettes (nettes)",["other_income"])]]
+    breakdown=[{"category":k,"label":label,"net":total(period.filter(category__in=keys))} for k,label,keys in [("rent","Loyers encaissés (nets des corrections)",["rent"]),("deposit","Flux de cautions (nets des restitutions)",["deposit","refund_deposit"]),("advance","Flux d’avances (nets des restitutions)",["advance","refund_advance"]),("other_income","Autres recettes (nettes)",["other_income"]),("sale_payment","Ventes encaissées (nettes)",["sale_payment"]),("sale_remit","Reversements vendeurs (nets)",["sale_remit"])]]
     return Response({**stats(period),"breakdown":breakdown,"accounts":accounts,"initial":total(qs.filter(event_at__date__lt=a)),
                      "closing":total(qs.filter(event_at__date__lte=b)),"current":total(qs),
                      "branches":[{"id":x.pk,"name":x.name,"active":x.active} for x in branches(org,m).order_by("-is_main","name")],
@@ -140,7 +141,7 @@ def overview(request,org_id):
 @api_view(["GET"])
 def journal(request,org_id):
     org,m,_=access(request,org_id)
-    qs=filtered(request,selected(request,org,m)).select_related("branch","actor","manual","rental__lease__property","payout")
+    qs=filtered(request,selected(request,org,m)).select_related("branch","actor","manual","rental__lease__property","payout","sale_operation__sale")
     return page(request,qs.order_by("-event_at","-id"),entry_data)
 
 @never_cache
@@ -255,7 +256,7 @@ def decide(request,org_id,operation_id):
 def report(request,org_id):
     org,m,_=access(request,org_id,"report.financial",True)
     bs=selected(request,org,m);a,b=daterange(request)
-    qs=filtered(request,bs).select_related("branch","actor","manual","rental__lease__property","payout").order_by("event_at","id")
+    qs=filtered(request,bs).select_related("branch","actor","manual","rental__lease__property","payout","sale_operation__sale").order_by("event_at","id")
     if qs.count()>10000: raise ValidationError("Réduisez la période : 10 000 écritures maximum par export.")
     rows=[entry_data(e) for e in qs]
     audit(org,request.user,"cash.report_exported",org.pk,{"start":str(a),"end":str(b)})
