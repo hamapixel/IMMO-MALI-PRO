@@ -27,6 +27,7 @@ CATALOG = {
     "listing.publish": "Publier une annonce",
     "listing.unpublish": "Retirer une annonce",
     "report.financial": "Consulter les rapports financiers",
+    "task.manage": "Gérer les tâches",
     "visit.manage": "Gérer les visites",
     "prospect.manage": "Gérer les prospects",
     "maintenance.manage": "Gérer les travaux",

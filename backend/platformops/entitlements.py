@@ -2,7 +2,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 MODULES = {"property":"Patrimoine immobilier","rental":"Locataires, baux et loyers","land":"Foncier et ventes","finance":"Caisse, dépenses et reversements","reports":"Rapports financiers","listings":"Annonces immobilières","prospects":"Prospection et visites","maintenance":"Maintenance et travaux","social_housing":"Logements sociaux (à venir)","rent_to_own":"Location-vente (à venir)","offline":"Synchronisation métier (à venir)"}
-PREFIXES = {"property":["property."],"rental":["tenant.","lease.","rent.","receipt."],"land":["land."],"finance":["cash.","expense.","payout.","remittance."],"reports":["report."],"listings":["listing."],"prospects":["visit.","prospect."],"maintenance":["maintenance."]}
+PREFIXES = {"property":["property."],"rental":["tenant.","lease.","rent.","receipt."],"land":["land."],"finance":["cash.","expense.","payout.","remittance."],"reports":["report."],"listings":["listing."],"prospects":["visit.","prospect.","task."],"maintenance":["maintenance."]}
 LIMIT_FIELDS = ["max_agencies","max_agents","max_properties","max_listings","max_roles","max_parcels","max_lots","max_clients","max_contracts","max_templates","max_documents","max_leases","max_social_housing","max_rent_to_own"]
 
 def default_modules():
