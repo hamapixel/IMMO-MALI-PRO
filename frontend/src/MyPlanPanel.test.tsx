@@ -1,0 +1,38 @@
+import {afterEach,expect,it,vi} from 'vitest';
+import {cleanup,render,screen,fireEvent,waitFor} from '@testing-library/react';
+import MyPlanPanel from './MyPlanPanel';
+import {platformGet,limitKeys,type Plan} from './platform';
+import {paymentGet,paymentPost,safeCheckout} from './subscriptionApi';
+vi.mock('./platform',async original=>({...await original<typeof import('./platform')>(),platformGet:vi.fn()}));
+vi.mock('./subscriptionApi',async original=>({...await original<typeof import('./subscriptionApi')>(),paymentGet:vi.fn(),paymentPost:vi.fn()}));
+afterEach(()=>{cleanup();vi.resetAllMocks();});
+const plan={...Object.fromEntries(limitKeys.map(k=>[k,null])),id:1,name:'Premium',monthly_xof:15000,annual_xof:150000,pricing_kind:'paid',published:true,trial_days:0,active:true,modules:['property','rental']} as Plan;
+function setup(enabled:boolean){
+ vi.mocked(platformGet).mockImplementation(async path=>path.startsWith('my/')?{subscription:null,effective_plan:plan,used_agents:0,used_roles:0}:{items:[plan],page:1,pages:1,count:1});
+ vi.mocked(paymentGet).mockResolvedValue({items:[],page:1,pages:1,count:0,sandbox_enabled:enabled});
+ render(<MyPlanPanel orgId="org"/>);
+}
+it('shows monthly and annual offers, without enabling unavailable payments',async()=>{
+ setup(false);
+ const pay=await screen.findByRole('button',{name:'Renouveler (test)'});
+ expect(pay).toHaveProperty('disabled',true);
+ fireEvent.click(screen.getByRole('button',{name:'Annuel'}));
+ expect(screen.getAllByText(/150\s000 FCFA \/ an/).length).toBeGreaterThan(0);
+ expect(paymentPost).not.toHaveBeenCalled();
+ expect(screen.getByText(/Les loyers et ventes se règlent au bureau/)).toBeTruthy();
+});
+it('requires explicit confirmation before sending a server-priced request',async()=>{
+ setup(true);
+ vi.mocked(paymentPost).mockResolvedValueOnce({id:'intent',state:'draft'}).mockResolvedValueOnce({intent_id:'intent',state:'pending'});
+ fireEvent.click(await screen.findByRole('button',{name:'Renouveler (test)'}));
+ expect(paymentPost).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole('button',{name:'Confirmer le test'}));
+ await waitFor(()=>expect(paymentPost).toHaveBeenCalledTimes(2));
+ expect(paymentPost).toHaveBeenNthCalledWith(1,'subscriptions/org/prepare/',{plan_id:1,billing:'monthly',request_key:expect.any(String)});
+ expect(paymentPost).toHaveBeenNthCalledWith(2,'intents/intent/sandbox/start/',{});
+});
+it('rejects unsafe checkout destinations',()=>{
+ expect(safeCheckout('https://example.com/checkout/1')).toBeNull();
+ expect(safeCheckout('javascript:alert(1)')).toBeNull();
+ expect(safeCheckout('https://pay.saspay.me/checkout/1')).toBe('https://pay.saspay.me/checkout/1');
+});
