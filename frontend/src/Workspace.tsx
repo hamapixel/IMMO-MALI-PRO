@@ -33,10 +33,11 @@ function FilteredList<T>({items,searchText,renderItem,label}:{items:T[];searchTe
 function RoleChecks({roles,value,onChange}:{roles:Role[];value:number[];onChange:(v:number[])=>void}){
  return <div className="workspace-permissions">{roles.map(r=><label key={r.id} className="workspace-check"><input type="checkbox" checked={value.includes(r.id)} onChange={()=>onChange(toggle(value,r.id))}/>{r.name}</label>)}</div>;
 }
-export default function Workspace({user,onLogout,onReauthenticate,busy,error}:{user:User;onLogout:()=>void;onReauthenticate:()=>void;busy:boolean;error:string}){
+export type WorkspaceNavigation={orgId:string;tab:string};
+export default function Workspace({user,onLogout,onReauthenticate,busy,error,initialNavigation,onNavigationChange}:{user:User;onLogout:()=>void;onReauthenticate:()=>void;busy:boolean;error:string;initialNavigation?:WorkspaceNavigation;onNavigationChange?:(v:WorkspaceNavigation)=>void}){
  const [orgs,setOrgs]=useState<Organization[]>([]);
- const [orgId,setOrgId]=useState('');
- const [tab,setTab]=useState<Tab>('home');
+ const [orgId,setOrgId]=useState(initialNavigation?.orgId??'');
+ const [tab,setTab]=useState<Tab>(()=>initialNavigation&&Object.hasOwn(labels,initialNavigation.tab)?initialNavigation.tab as Tab:'home');
  const [loading,setLoading]=useState(true);
  const [pending,setPending]=useState(false);
  const [failure,setFailure]=useState('');
@@ -73,13 +74,13 @@ export default function Workspace({user,onLogout,onReauthenticate,busy,error}:{u
  if(org?.permissions.includes('cash.view'))clientTabs.push('cash');
  if(org?.kind==='agency'&&org.permissions.includes('cash.view')&&org.permissions.some(p=>['payout.create','payout.approve','report.financial'].includes(p)))clientTabs.push('payouts');
  const nav:Tab[]=admin?['home','agencies','owners','platform-users','verification','plans','platform-audit','profile','sync']:org?.is_owner?['home',...(hasProperty?['properties'] as Tab[]:[]),'branches',...clientTabs,'dossier','my-plan','roles','staff','invitations','audit','join','profile','sync']:['home',...(hasProperty?['properties'] as Tab[]:[]),...clientTabs,'join','profile','sync'];
- useEffect(()=>{if(!loading&&!nav.includes(tab))setTab('home');},[loading,tab,nav.join('|')]);
+ useEffect(()=>{if(!loading&&!nav.includes(tab))setTab('home');else if(!loading)onNavigationChange?.({orgId,tab});},[loading,tab,orgId,nav.join('|'),onNavigationChange]);
  useEffect(()=>{let active=true;if(tab==='sync')void readServerContact().then(v=>{if(active)setLastContact(v);});return()=>{active=false;};},[tab]);
  async function verifyConnection(){setSyncBusy(true);setSyncStatus('');try{if(!await checkHealth())throw new Error();await recordServerContact();setLastContact(new Date().toISOString());setSyncStatus('Serveur disponible. Aucune opération métier en attente.');}catch{setSyncStatus('Serveur inaccessible. Réessayez lorsque la connexion est disponible.');}finally{setSyncBusy(false);}}
 
  useEffect(()=>{
   const controller=new AbortController();
-  getOrganizations(controller.signal).then(items=>{if(controller.signal.aborted)return;setOrgs(items);setOrgId(prev=>items.some(o=>o.id===prev)?prev:items[0]?.id??'');}).catch(e=>{if(!controller.signal.aborted){setOrgs([]);setOrgId('');setFailure(e instanceof Error?e.message:'Accès indisponible.');}}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});
+  getOrganizations(controller.signal).then(items=>{if(controller.signal.aborted)return;setOrgs(items);if(orgId&&!items.some(o=>o.id===orgId))setTab('home');setOrgId(prev=>items.some(o=>o.id===prev)?prev:items[0]?.id??'');}).catch(e=>{if(!controller.signal.aborted){setOrgs([]);setOrgId('');setFailure(e instanceof Error?e.message:'Accès indisponible.');}}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});
   return ()=>controller.abort();
  },[revision]);
  useEffect(()=>{

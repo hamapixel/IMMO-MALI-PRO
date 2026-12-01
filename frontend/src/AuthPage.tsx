@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import Workspace from './Workspace';
+import Workspace,{type WorkspaceNavigation} from './Workspace';
 import {AppLoading,AppUnavailable} from './AppStatus';
 import {SESSION_CHECK_EVENT} from './sessionEvents';
 import {DeviceControls} from './DeviceControls';
@@ -17,6 +17,7 @@ export default function AuthPage(){
  const [unavailable,setUnavailable]=useState(false);
  const stateRef=useRef<AuthState>({state:'anonymous'});
  const blockedRef=useRef(true);
+ const navigationRef=useRef<WorkspaceNavigation|undefined>(undefined);
  const busyRef=useRef(false);
  const probeRef=useRef<(blocking?:boolean)=>void>(()=>{});
  const cancelRef=useRef<()=>void>(()=>{});
@@ -47,6 +48,7 @@ export default function AuthPage(){
        cancel();
        const previous=stateRef.current;
        if(previous.state==='authenticated'&&(s.state!=='authenticated'||s.user.id!==previous.user.id)){
+         navigationRef.current=undefined;
          setCodes([]);setPassword('');setCode('');setRecovery(false);
          setPage('login');setError('');
          setMessage(s.state==='authenticated'?'Le compte actif a changé.':'Votre session a expiré. Reconnectez-vous pour continuer.');
@@ -71,7 +73,7 @@ export default function AuthPage(){
    return()=>{alive=false;cancel();clearInterval(interval);window.removeEventListener('focus',recheck);window.removeEventListener('pageshow',recheck);window.removeEventListener('online',networkBack);window.removeEventListener('offline',networkLost);window.removeEventListener(SESSION_CHECK_EVENT,recheck);document.removeEventListener('visibilitychange',visible);};
  },[]);
  function navigate(next:Page){setPage(next);setError('');setMessage('');setPassword('');setVisible(false);setCode('');setRecovery(false);}
- function accept(s:AuthState){cancelRef.current();stateRef.current=s;blockedRef.current=false;setUnavailable(false);setLoading(false);setState(s);setPassword('');setCode('');setRecovery(false);if(s.state==='authenticated')setCodes(s.recovery_codes??[]);}
+ function accept(s:AuthState){cancelRef.current();navigationRef.current=undefined;stateRef.current=s;blockedRef.current=false;setUnavailable(false);setLoading(false);setState(s);setPassword('');setCode('');setRecovery(false);if(s.state==='authenticated')setCodes(s.recovery_codes??[]);}
  async function run(action:()=>Promise<void>){if(busyRef.current)return;busyRef.current=true;cancelRef.current();setBusy(true);setError('');setMessage('');try{await action();}catch(e){setError(e instanceof Error?e.message:'Opération impossible.');}finally{busyRef.current=false;setBusy(false);}}
  function submit(e:FormEvent){e.preventDefault();void run(async()=>{
    if(state.state==='enroll'||state.state==='mfa'){accept(await post<AuthState>('mfa/verify/',{code,recovery}));return;}
@@ -91,7 +93,7 @@ export default function AuthPage(){
  if(unavailable)return <AppUnavailable title="Serveur momentanément inaccessible" description="Votre session n’a pas été déclarée expirée. Vérifiez la connexion ou le serveur, puis réessayez. Aucune opération n’est renvoyée automatiquement." onRetry={()=>probeRef.current(true)}/>;
  const challenge=state.state==='mfa'||state.state==='enroll';
  if(!loading&&state.state==='authenticated'&&page!=='reset'&&codes.length===0){
-   return <Workspace key={state.user.id} user={state.user} onLogout={signOut} busy={busy} error={error} onReauthenticate={()=>{setCodes([]);accept({state:'anonymous'});navigate('login');setMessage('Invitation acceptée. Reconnectez-vous pour activer votre accès professionnel.');}}/>;
+   return <Workspace key={state.user.id} initialNavigation={navigationRef.current} onNavigationChange={v=>{navigationRef.current=v;}} user={state.user} onLogout={signOut} busy={busy} error={error} onReauthenticate={()=>{setCodes([]);accept({state:'anonymous'});navigate('login');setMessage('Invitation acceptée. Reconnectez-vous pour activer votre accès professionnel.');}}/>;
  }
  return <main className="auth-shell"><div className="auth-device"><DeviceControls/></div>
    <section className="auth-panel">

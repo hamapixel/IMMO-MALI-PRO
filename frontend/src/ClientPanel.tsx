@@ -1,3 +1,4 @@
+import {AppLoading} from './AppStatus';
 import {useEffect,useState,type ReactNode,type FormEvent} from 'react';
 import {UserRound,Users,Building2,Phone,Mail,MapPin,IdCard,Calendar,FileText,Plus,Search,ChevronLeft,ChevronRight,Save,CheckCircle2,Link2,Banknote,Download,Trash2,Eye,Pencil,UserPlus,ShieldCheck,UploadCloud,Hash,House,MessageCircle,Info} from 'lucide-react';
 import {Modal} from './DeviceControls';
@@ -11,7 +12,7 @@ function useLoad<T>(path:string,revision:number,fetcher:(path:string,signal?:Abo
  useEffect(()=>{const controller=new AbortController();setData(null);setError('');fetcher(path,controller.signal).then(x=>{if(!controller.signal.aborted)setData(x);}).catch(e=>{if(!controller.signal.aborted)setError(e.message);});return()=>controller.abort();},[path,revision,fetcher]);
  return {data,error};
 }
-function Load({ready,error,children}:{ready:boolean;error:string;children:ReactNode}){return error?<p className="auth-error" role="alert">{error}</p>:!ready?<p role="status">Chargement…</p>:<>{children}</>;}
+function Load({ready,error,children}:{ready:boolean;error:string;children:ReactNode}){return error?<p className="auth-error" role="alert">{error}</p>:!ready?<AppLoading/>:<>{children}</>;}
 function useAction(saved:()=>void){const [busy,setBusy]=useState(false),[error,setError]=useState('');async function run(fn:()=>Promise<unknown>){if(busy)return;setBusy(true);setError('');try{await fn();saved();}catch(e){setError(e instanceof Error?e.message:'Opération impossible.');}finally{setBusy(false);}}return {busy,error,run};}
 function ErrorMessage({error}:{error:string}){return error?<p className="auth-error" role="alert">{error}</p>:null;}
 function Pages({data,onPage}:{data:Page<unknown>;onPage:(page:number)=>void}){return <div className="list-pagination"><span>{data.count} résultat(s) · Page {data.page}/{data.pages}</span><button type="button" className="icon-button" aria-label="Page précédente" disabled={data.page<=1} onClick={()=>onPage(data.page-1)}><ChevronLeft size={17}/></button><button type="button" className="icon-button" aria-label="Page suivante" disabled={data.page>=data.pages} onClick={()=>onPage(data.page+1)}><ChevronRight size={17}/></button></div>;}

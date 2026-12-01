@@ -1,3 +1,4 @@
+import {AppLoading} from './AppStatus';
 import {useEffect,useState,type FormEvent,type ReactNode} from 'react';
 import {Building2,House,Plus,Search,ChevronLeft,ChevronRight,MapPin,ImagePlus,Trash2,Tag,LayoutGrid,CheckCircle2,Banknote,Wallet,Ruler,Map,MapPinned,Navigation,DoorOpen,FileText,Save} from 'lucide-react';
 import type {Organization} from './organizations';
@@ -11,7 +12,7 @@ function useLoad<T>(path:string,revision:number,keep=false){
  useEffect(()=>{const c=new AbortController();if(!keep)setData(null);setError('');propertyGet<T>(path,c.signal).then(v=>{if(!c.signal.aborted)setData(v);}).catch(e=>{if(!c.signal.aborted)setError(e.message);});return()=>c.abort();},[path,revision,keep]);
  return {data,error};
 }
-function Load({error,ready,children}:{error:string;ready:boolean;children?:ReactNode}){return error?<p role="alert" className="auth-error">{error}</p>:!ready?<p role="status">Chargement…</p>:<>{children}</>;}
+function Load({error,ready,children}:{error:string;ready:boolean;children?:ReactNode}){return error?<p role="alert" className="auth-error">{error}</p>:!ready?<AppLoading/>:<>{children}</>;}
 function Pagination({page,setPage}:{page:Page<unknown>;setPage:(n:number)=>void}){return <div className="list-pagination"><span>{page.count} résultat(s) · Page {page.page}/{page.pages}</span><button className="icon-button" aria-label="Page précédente" disabled={page.page<=1} onClick={()=>setPage(page.page-1)}><ChevronLeft size={17}/></button><button className="icon-button" aria-label="Page suivante" disabled={page.page>=page.pages} onClick={()=>setPage(page.page+1)}><ChevronRight size={17}/></button></div>;}
 function useAction(saved:()=>void){const [busy,setBusy]=useState(false),[error,setError]=useState('');async function run(fn:()=>Promise<unknown>){if(busy)return;setBusy(true);setError('');try{await fn();saved();}catch(e){setError(e instanceof Error?e.message:'Opération impossible.');}finally{setBusy(false);}}return {busy,error,run};}
 function ErrorMessage({error}:{error:string}){return error?<p className="auth-error" role="alert">{error}</p>:null;}
