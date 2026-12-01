@@ -117,7 +117,7 @@ export default function AuthPage(){
        :page==='forgot'?<><h2>Mot de passe oublié</h2><p className="auth-sub">Saisissez l’adresse e-mail associée à votre compte.</p><label className="auth-field">Adresse e-mail<input type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)}/></label><button className="auth-primary" disabled={busy}>Envoyer un lien</button><button type="button" className="auth-link back" onClick={()=>navigate('login')}><ArrowLeft size={16}/> Retour</button></>
        :<><h2>Nouveau mot de passe</h2>{passwordField}<button className="auth-primary" disabled={busy}>Modifier le mot de passe</button></>}
      </form>}
-     <a className="auth-link" href="/tarifs">Voir les tarifs</a><div className="auth-security"><LockKeyhole size={14}/> Connexion sécurisée · BTDIGIT</div>
+     <a className="auth-link" href="/annonces">Consulter les annonces immobilières</a><a className="auth-link" href="/tarifs">Voir les tarifs</a><div className="auth-security"><LockKeyhole size={14}/> Connexion sécurisée · BTDIGIT</div>
     </div>
    </section>
  </main>;

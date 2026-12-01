@@ -4,4 +4,5 @@ import {lazyScreen} from './lazyScreen';
 import {DeviceProvider} from './DeviceControls';
 import {AppErrorBoundary,AppLoading} from './AppStatus';
 const PricingPage=lazyScreen(()=>import('./PricingPage'));
-export default function App(){return <AppErrorBoundary full><DeviceProvider>{location.pathname.replace(/\/$/,'')==='/tarifs'?<Suspense fallback={<AppLoading full label="Chargement des offres…"/>}><PricingPage/></Suspense>:<AuthPage/>}</DeviceProvider></AppErrorBoundary>;}
+const MarketplacePage=lazyScreen(()=>import('./MarketplacePage'));
+export default function App(){return <AppErrorBoundary full><DeviceProvider>{/^\/annonces(?:\/|$)/.test(location.pathname)?<Suspense fallback={<AppLoading full label="Chargement des annonces…"/>}><MarketplacePage/></Suspense>:location.pathname.replace(/\/$/,'')==='/tarifs'?<Suspense fallback={<AppLoading full label="Chargement des offres…"/>}><PricingPage/></Suspense>:<AuthPage/>}</DeviceProvider></AppErrorBoundary>;}
