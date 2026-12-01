@@ -15,3 +15,21 @@ class Notification(models.Model):
     class Meta:
         constraints=[models.UniqueConstraint(fields=["recipient","event_key"],name="notification_recipient_event")]
         indexes=[models.Index(fields=["recipient","read_at","-created_at"],name="notification_inbox_idx")]
+
+
+class PushDevice(models.Model):
+    user=models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.CASCADE)
+    endpoint=models.URLField(max_length=1000,unique=True)
+    p256dh=models.CharField(max_length=100)
+    auth=models.CharField(max_length=40)
+    session_digest=models.CharField(max_length=64)
+    expires_at=models.DateTimeField()
+    created_at=models.DateTimeField(auto_now_add=True)
+
+class PushDelivery(models.Model):
+    device=models.ForeignKey(PushDevice,on_delete=models.CASCADE)
+    notification=models.ForeignKey(Notification,on_delete=models.CASCADE)
+    state=models.CharField(max_length=12,default="attempted",choices=[("attempted","Tentative"),("sent","Envoyée"),("failed","Échec")])
+    created_at=models.DateTimeField(auto_now_add=True)
+    class Meta:
+        constraints=[models.UniqueConstraint(fields=["device","notification"],name="push_device_notice_once")]
