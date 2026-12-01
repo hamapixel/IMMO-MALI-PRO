@@ -222,6 +222,8 @@ def verify_mfa(request):
 @require_POST
 @csrf_protect
 def sign_out(request):
+    from notifications.push import revoke_session
+    revoke_session(request)
     logout(request)
     return reply({"state": "anonymous"})
 
