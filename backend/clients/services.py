@@ -8,9 +8,10 @@ def usage(org):
     from land.models import Parcel, LandDocument
     from sales.models import Sale
     from operations.models import Evidence
+    from marketplace.models import Listing
     parcels=Parcel.objects.filter(organization=org)
     leases=Lease.objects.filter(organization=org).count()
-    return {**property_usage(org),"max_leases":leases,"max_templates":ContractTemplate.objects.filter(organization=org).count(),"max_clients":Client.objects.filter(organization=org).count(),
+    return {**property_usage(org),"max_listings":Listing.objects.filter(organization=org).exclude(state="archived").count(),"max_leases":leases,"max_templates":ContractTemplate.objects.filter(organization=org).count(),"max_clients":Client.objects.filter(organization=org).count(),
             "max_contracts":Mandate.objects.filter(organization=org).count()+leases+Sale.objects.filter(organization=org).count(),
             "max_parcels":parcels.filter(series__isnull=True).count(),"max_lots":parcels.filter(series__isnull=False).count(),
             "max_documents":ClientDocument.objects.filter(client__organization=org).count()+LandDocument.objects.filter(parcel__organization=org).count()+Evidence.objects.filter(work__organization=org).count()}
