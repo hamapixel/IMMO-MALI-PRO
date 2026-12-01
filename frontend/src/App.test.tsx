@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import App from './App';
 import {SESSION_CHECK_EVENT} from './sessionEvents';
@@ -7,7 +7,17 @@ import { getOrganizations } from './organizations';
 
 vi.mock('./auth',()=>({session:vi.fn(),post:vi.fn()}));
 vi.mock('./organizations',()=>({getOrganizations:vi.fn()}));
-afterEach(()=>{cleanup();vi.resetAllMocks();vi.restoreAllMocks();});
+// The authenticated header now loads its private notification inbox on mount.
+ // Keep the real sessionEvents logic; simulate only the new HTTP dependency.
+ beforeEach(()=>{
+  const original=globalThis.fetch;
+  vi.spyOn(globalThis,'fetch').mockImplementation((input,init)=>{
+   const url=typeof input==='string'?input:input instanceof URL?input.href:input.url;
+   if(url.startsWith('/api/v1/notifications/?'))return Promise.resolve(new Response(JSON.stringify({items:[],unread:0,page:1,pages:1,count:0}),{status:200,headers:{'Content-Type':'application/json'}}));
+   return original(input,init);
+  });
+ });
+ afterEach(()=>{cleanup();vi.resetAllMocks();vi.restoreAllMocks();});
 describe('authentication',()=>{
  it('shows a compact login and password toggle',async()=>{
   vi.mocked(session).mockResolvedValue({state:'anonymous'});render(<App/>);
