@@ -44,3 +44,22 @@ def start_checkout(request,intent_id):
 @api_view(["POST"])
 def refresh_checkout(request,intent_id):
     return Response(checkout_data(checkout.refresh(request,intent_id)))
+
+from organizations.models import Organization
+from django.core.paginator import Paginator
+
+@never_cache
+@api_view(["GET"])
+def history(request,org_id):
+    if not Organization.objects.filter(pk=org_id,founder=request.user,active=True).exists():
+        raise NotFound()
+    qs=PaymentIntent.objects.filter(organization_id=org_id,payer=request.user,purpose="subscription",beneficiary="platform").select_related("sandbox_checkout").order_by("-created_at","-pk")
+    page=Paginator(qs,10).get_page(request.query_params.get("page",1))
+    items=[]
+    for intent in page:
+        item=data(intent)
+        session=getattr(intent,"sandbox_checkout",None)
+        plan_id,billing=intent.target.split(":",1)
+        item.update(plan_id=int(plan_id),billing=billing,created_at=intent.created_at,checkout=checkout_data(session) if session else None)
+        items.append(item)
+    return Response({"items":items,"page":page.number,"pages":page.paginator.num_pages,"count":page.paginator.count,"sandbox_enabled":saspay.enabled()})
