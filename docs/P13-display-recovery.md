@@ -1,0 +1,6 @@
+# Vérification de l'affichage après mise à jour P13
+Capture locale: erreur de rendu Patrimoine et absence du menu Ventes alors qu'il est inclus dans Workspace P13. Les tests et le build étaient réussis; la cause exacte du rendu reste non établie sans console navigateur. Le serveur Vite de développement peut être resté actif pendant une mise à jour des fichiers montés.
+- Vérifier le SHA local, recréer uniquement le frontend, puis actualiser complètement l'onglet (Ctrl+F5). Ne pas supprimer de volume, de base de données ou de cookies.
+- Les réponses GET de patrimoine sont désormais contrôlées avant rendu; les données incompatibles sont signalées explicitement, jamais supprimées ou modifiées. Bouton Actualiser pour relire les données.
+- Les erreurs React locales proposent aussi une actualisation complète manuelle; pas de rechargement automatique, pas de rejeu des mutations, pas de logo de démarrage dans le panneau d'erreur local. Diagnostic console en développement.
+- Régression: patrimoine avec données existantes et biens vendus, navigation réelle lazy Patrimoine > Ventes > Patrimoine, validation du format de réponse API. Ces tests ne reproduisent pas nécessairement la cause exacte observée sur le poste local.

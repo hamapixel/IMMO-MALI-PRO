@@ -155,7 +155,7 @@ def transition(request,org_id,lease_id):
             if l.starts_on>today or (l.ends_on and l.ends_on<today): raise ValidationError("Le bail doit couvrir la date du jour.")
             if l.property.container!=(l.unit_id is not None) or (l.unit_id and l.unit.property_id!=l.property_id): raise ValidationError("Structure du bien modifiée.")
             if l.template_id and not l.template.active: raise ValidationError("Modèle archivé.")
-            if l.unit_id and l.property.status in ("maintenance","inactive"): raise ValidationError("Ensemble indisponible.")
+            if l.unit_id and l.property.status in ("maintenance","inactive","sale_locked","sold"): raise ValidationError("Ensemble indisponible.")
             target=l.unit or l.property
             if target.status!="available": raise ValidationError("Le bien ou logement doit être disponible.")
             active=Lease.objects.filter(organization=org,property=l.property,status="active")

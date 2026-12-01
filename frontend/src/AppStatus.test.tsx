@@ -11,6 +11,8 @@ it('recovers from a render failure without a blank screen',()=>{
  vi.spyOn(console,'error').mockImplementation(()=>{});
  render(<AppErrorBoundary><Broken/></AppErrorBoundary>);
  expect(screen.getByText('Cet écran n’a pas pu s’afficher')).toBeTruthy();
+ expect(screen.getByRole('button',{name:'Actualiser l’application'})).toBeTruthy();
+ expect(document.querySelector('.app-status-logo')).toBeNull();
  fail=false;fireEvent.click(screen.getByRole('button',{name:'Réessayer'}));
  expect(screen.getByText('Écran rétabli')).toBeTruthy();
 });

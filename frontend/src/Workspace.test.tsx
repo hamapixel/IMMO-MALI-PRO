@@ -2,6 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import Workspace from './Workspace';
 import { getOrganizations,getOrg,mutateOrg } from './organizations';
+import {propertyGet} from './propertyApi';
+import {saleGet} from './saleApi';
+vi.mock('./propertyApi',async(original)=>({...await original<typeof import('./propertyApi')>(),propertyGet:vi.fn()}));
+vi.mock('./saleApi',async(original)=>({...await original<typeof import('./saleApi')>(),saleGet:vi.fn()}));
 vi.mock('./organizations',()=>({getOrganizations:vi.fn(),getOrg:vi.fn(),mutateOrg:vi.fn()}));
 afterEach(()=>{cleanup();vi.resetAllMocks();});
 const user={id:1,name:'BARIKA IMMO',account_type:'agency' as const,mfa_enabled:true};
@@ -57,3 +61,20 @@ describe('design P04',()=>{
   expect(screen.getByText('Rôle 2',{exact:true})).toBeTruthy();expect(screen.queryByText('Rôle 10',{exact:true})).toBeNull();
  });
 });
+
+it('loads populated property, sales and property again through the real lazy workspace',async()=>{
+ vi.mocked(getOrganizations).mockResolvedValue([{...org,permissions:['property.view','land.view','land.sell']}]);
+ const b={id:1,name:'Siège',city:'Bamako',address:'',active:true,is_main:true};
+ const p={id:1,reference:'ref',name:'Villa existante',kind:'villa',status:'available',rent_xof:35000,sale_xof:2500000,area_m2:300,description:'',branch:b,region:'Bamako',city:'Bamako',commune:'',district:'',landmark:'',latitude:null,longitude:null,container:false,unit_count:0,photos:[]};
+ vi.mocked(propertyGet).mockImplementation(async path=>path.endsWith('context/')?{branches:[b],owner:true}:{items:[p],count:1,page:1,pages:1});
+ vi.mocked(saleGet).mockImplementation(async path=>path.includes('overview/')?{count:0,contracted:0,paid:0,remaining:0,late:0,commission:0,seller_remaining:0,remitted:0,branches:[b]}:{items:[],count:0,page:1,pages:1});
+ renderSpace();
+ fireEvent.click(await screen.findByRole('button',{name:'Patrimoine immobilier'}));
+ await screen.findByText('Villa existante');
+ fireEvent.click(screen.getByRole('button',{name:'Ventes immobilières'}));
+ await screen.findByText('Aucune vente enregistrée.');
+ fireEvent.click(screen.getByRole('button',{name:'Patrimoine immobilier'}));
+ await screen.findByText('Villa existante');
+ expect(screen.queryByText('Cet écran n’a pas pu s’afficher')).toBeNull();
+ expect(document.querySelector('.app-loader-mark')).toBeNull();
+},15000);

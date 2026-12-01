@@ -87,6 +87,8 @@ def validate_client(c):
     if c.pk and not c.active and c.ownerships.filter(mandates__status="active").exists():
         raise ValidationError("Terminez les mandats actifs avant de désactiver le client.")
 
+    if c.pk and not c.active and (c.purchases.filter(state="active").exists() or c.sales_as_seller.filter(state__in=["active","completed"]).exists()):
+        raise ValidationError("Cette fiche est protégée par un dossier de vente.")
     if c.pk and not c.active and (c.land_reservations.filter(state="active").exists() or c.land_parcels.exclude(status="sold").exists()):
         raise ValidationError("Terminez les réservations et dossiers fonciers avant de désactiver ce client.")
 
@@ -158,9 +160,9 @@ def add_role(request,org_id,role,client_id):
                 raise ValidationError("Relation bailleur protégée : cette fiche possède un bien rattaché, un mandat ou un historique financier.")
             if target=="tenant" and c.leases.exists():
                 raise ValidationError("Relation locataire protégée : cette fiche possède un historique de baux.")
-            if target=="buyer" and c.land_reservations.exists():
+            if target=="buyer" and (c.land_reservations.exists() or c.purchases.exists()):
                 raise ValidationError("Relation acheteur protégée par un historique de réservation.")
-            if target=="seller" and c.land_parcels.exists():
+            if target=="seller" and (c.land_parcels.exists() or c.sales_as_seller.exists()):
                 raise ValidationError("Relation vendeur protégée par un historique foncier.")
             reason=payload.get("reason")
             if not isinstance(reason,str) or not reason.strip() or len(reason)>500:
@@ -214,6 +216,7 @@ def ownerships(request,org_id):
         c=Client.objects.filter(pk=d["client_id"],organization=org,is_landlord=True,active=True).first()
         p=Property.objects.filter(pk=d["property_id"],organization=org).first()
         if not c or not p: raise NotFound()
+        if p.sales.filter(state__in=["active","completed"]).exists(): raise ValidationError("Bien protégé par une vente.")
         if Ownership.objects.filter(client=c,property=p).exists(): raise ValidationError("Ce rattachement existe déjà.")
         o=Ownership.objects.create(client=c,property=p)
         audit(org,request.user,"ownership.created",o.pk,{"client_id":c.pk,"property_id":p.pk})
@@ -284,6 +287,7 @@ def transition(request,org_id,mandate_id):
         m=get_mandate(org,mandate_id);d=object_payload(request);action=d.get("action")
         if action=="activate" and m.status=="draft":
             validate_mandate(m)
+            if m.ownership.property.status in ("sale_locked","sold"): raise ValidationError("Bien protégé par une vente.")
             if m.ends_on and m.ends_on<timezone.localdate(): raise ValidationError("Mandat déjà expiré.")
             if m.starts_on>timezone.localdate(): raise ValidationError("La date de début n’est pas encore atteinte.")
             if Mandate.objects.filter(organization=org,ownership__property=m.ownership.property,status="active").exclude(pk=m.pk).exists():
