@@ -7,7 +7,7 @@ import {Modal} from './DeviceControls';
 export type AdminTab='home'|'agencies'|'owners'|'verification'|'platform-users'|'plans'|'platform-audit'|'profile';
 type Decision={title:string;description:string;path:string;data:object;method:'PATCH'|'POST'};
 const kinds:Record<string,string>={agency:'Agence',owner:'Propriétaire indépendant',client:'Client',superadmin:'Superadministrateur'};
-const auditLabels:Record<string,string>={'organization.status':'Statut organisation','user.status':'Statut utilisateur','verification.reviewed':'Décision administrative','verification.document_downloaded':'Pièce téléchargée','plan.created':'Formule créée','plan.status':'Statut formule','subscription.assigned':'Abonnement attribué','profile.updated':'Profil modifié','profile.password_changed':'Mot de passe modifié'};
+const auditLabels:Record<string,string>={'listing.approve':'Annonce approuvée','listing.reject':'Annonce refusée ou retirée','organization.status':'Statut organisation','user.status':'Statut utilisateur','verification.reviewed':'Décision administrative','verification.document_downloaded':'Pièce téléchargée','plan.created':'Formule créée','plan.status':'Statut formule','subscription.assigned':'Abonnement attribué','profile.updated':'Profil modifié','profile.password_changed':'Mot de passe modifié'};
 const dateLabel=(s:string)=>new Date(s).toLocaleString('fr-FR');
 function useLoad<T>(path:string,revision:number){
  const [value,setValue]=useState<T|null>(null);const [error,setError]=useState('');const [loading,setLoading]=useState(true);

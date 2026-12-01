@@ -1,4 +1,5 @@
 import hashlib
+import uuid
 from io import BytesIO
 from PIL import Image,ImageOps,UnidentifiedImageError
 from django.db import transaction,IntegrityError
@@ -84,7 +85,9 @@ def data(o,private=False):
 
 def filters(request,qs,private=False):
     q=request.query_params.get("q","").strip()[:100]
-    if q: qs=qs.filter(Q(title__icontains=q)|Q(property__city__icontains=q)|Q(property__district__icontains=q)|Q(parcel__city__icontains=q)|Q(parcel__district__icontains=q)|Q(organization__name__icontains=q)|Q(property__region__icontains=q)|Q(parcel__region__icontains=q))
+    if q:
+        matches=[k for k,label in KINDS.items() if q.casefold() in label.casefold()]
+        qs=qs.filter(Q(title__icontains=q)|Q(property__city__icontains=q)|Q(property__district__icontains=q)|Q(parcel__city__icontains=q)|Q(parcel__district__icontains=q)|Q(organization__name__icontains=q)|Q(property__region__icontains=q)|Q(parcel__region__icontains=q)|Q(unit__kind__in=matches)|Q(unit__isnull=True,property__kind__in=matches)|(Q(parcel__isnull=False) if "parcel" in matches else Q(pk__in=[])))
     offer=request.query_params.get("offer","")
     if offer:
         if offer not in ("rent","sale"): raise ValidationError("Type d’offre invalide.")
@@ -113,6 +116,14 @@ def filters(request,qs,private=False):
 @permission_classes([AllowAny])
 def public_list(request):
     qs=filters(request,public_queryset())
+    refs=request.query_params.get("references")
+    if refs is not None:
+        if len(refs)>3700: raise ValidationError("Trop de favoris.")
+        try:
+            values=[uuid.UUID(v) for v in refs.split(",") if v]
+        except (ValueError,AttributeError): raise ValidationError("Favoris invalides.")
+        if len(values)>100: raise ValidationError("Trop de favoris.")
+        qs=qs.filter(reference__in=values)
     sort=request.query_params.get("sort","recent")
     order={"recent":["-published_at","-pk"],"price_asc":["price_xof","pk"],"price_desc":["-price_xof","pk"]}
     if sort not in order: raise ValidationError("Tri invalide.")
@@ -226,7 +237,7 @@ def transition(o,d):
         o.state="withdrawn";o.reason=d["reason"]
     elif action=="archive":
         if state not in EDITABLE or not d["reason"]: raise ValidationError("Retirez d’abord l’annonce et indiquez le motif.")
-        o.state="archived";o.reason=d["reason"]
+        o.state="archived";o.reason=d["reason"];o.photos.all().delete()
     elif action=="approve":
         if state!="pending" or not eligible(Listing.objects.filter(pk=o.pk)).exists() or not o.photos.exists(): raise ValidationError("Annonce non éligible à la publication.")
         o.state="published";o.reason="";o.published_at=timezone.now()
@@ -254,7 +265,7 @@ def sanitize(f):
             # New pixel buffer: discard EXIF, GPS, ICC, XMP and other original metadata.
             clean=Image.new("RGB",im.size,"white");rgba=im.convert("RGBA");clean.paste(rgba,mask=rgba.getchannel("A"))
             buf=BytesIO();clean.save(buf,format="JPEG",quality=85,optimize=True);raw=buf.getvalue()
-    except (UnidentifiedImageError,OSError,ValueError,Image.DecompressionBombError,MemoryError): raise ValidationError("Image JPEG, PNG ou WebP invalide.")
+    except (UnidentifiedImageError,OSError,ValueError,TypeError,SyntaxError,Image.DecompressionBombError,MemoryError): raise ValidationError("Image JPEG, PNG ou WebP invalide.")
     if len(raw)>2*1024*1024: raise ValidationError("Image compressée trop volumineuse.")
     return raw
 
