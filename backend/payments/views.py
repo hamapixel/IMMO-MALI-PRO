@@ -3,7 +3,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from rest_framework.exceptions import ValidationError, NotFound
 from django.utils import timezone
-from .services import prepare_subscription, prepare_rent
+from .services import prepare_subscription
 from .models import PaymentIntent
 
 def data(intent):
@@ -22,12 +22,6 @@ def subscription(request,org_id):
     return Response(data(intent))
 
 @never_cache
-@api_view(["POST"])
-def rent(request,grant_id):
-    intent=prepare_rent(request,grant_id,positive_id(request.data.get("due_id")),request.data.get("request_key"))
-    return Response(data(intent))
-
-@never_cache
 @api_view(["GET"])
 def detail(request,intent_id):
     intent=PaymentIntent.objects.filter(pk=intent_id,payer=request.user,organization__active=True).first()
@@ -35,13 +29,7 @@ def detail(request,intent_id):
         raise NotFound()
     return Response(data(intent))
 
-from . import checkout, paydunya
-from rest_framework.decorators import authentication_classes, permission_classes
-from rest_framework.permissions import AllowAny
-from .models import SandboxCheckout
-import hashlib
-import hmac
-from django.conf import settings
+from . import checkout
 
 def checkout_data(item):
     return {"intent_id":str(item.intent_id),"state":item.state,"checkout_url":item.checkout_url if item.state=="pending" else None,"sandbox":True,"accounting_applied":False}
@@ -55,24 +43,3 @@ def start_checkout(request,intent_id):
 @api_view(["POST"])
 def refresh_checkout(request,intent_id):
     return Response(checkout_data(checkout.refresh(request,intent_id)))
-
-@never_cache
-@api_view(["POST"])
-@authentication_classes([])
-@permission_classes([AllowAny])
-def ipn(request):
-    if not paydunya.enabled():
-        raise NotFound()
-    # PayDunya sends form fields using PHP array notation.
-    signature=request.data.get("data[hash]","")
-    token=request.data.get("data[invoice][token]","")
-    expected=hashlib.sha512(settings.PAYDUNYA_MASTER_KEY.encode()).hexdigest()
-    if not isinstance(signature,str) or not hmac.compare_digest(signature,expected):
-        raise NotFound()
-    if not isinstance(token,str) or not paydunya.TOKEN.fullmatch(token):
-        raise ValidationError("Référence invalide.")
-    item=SandboxCheckout.objects.select_related("intent").filter(token=token).first()
-    if not item: raise NotFound()
-    # Ignore status and amount from the callback; query the authenticated API.
-    checkout.reconcile(item)
-    return Response({"received":True})
