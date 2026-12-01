@@ -90,6 +90,8 @@ def manage(request,org_id,client_id):
         if live.user.is_superuser or live.user.is_staff: raise ValidationError("Compte non éligible.")
         live.state="active";live.approved_at=timezone.now();live.save(update_fields=["state","approved_at"])
         audit(org,request.user,"portal.approved",c.pk,{"grant":live.pk,"user_id":live.user_id})
+        from notifications.services import emit
+        emit(org,live.user_id,f"portal:{live.pk}:approved","account","Accès client approuvé","Votre agence a validé votre accès.",live)
     else:
         if not d["reason"]: raise ValidationError("Motif obligatoire.")
         live.state="revoked";live.revoked_at=timezone.now();live.save(update_fields=["state","revoked_at"])
@@ -326,4 +328,6 @@ def maintenance(request,grant_id):
             r=MaintenanceRequest.objects.create(grant=g,lease=l,work=w,request_key=d["request_key"],title=d["title"],description=d["description"])
     except IntegrityError: raise ValidationError("Référence déjà utilisée.")
     audit(org,request.user,"portal.maintenance_requested",w.pk,{"lease":l.pk,"client":c.pk})
+    from notifications.services import owner_notice
+    owner_notice(org,f"maintenance:{w.pk}:requested","maintenance","Nouveau signalement","Un locataire a transmis une demande de maintenance.")
     return Response({"id":r.pk,"state":w.state},status=201)
