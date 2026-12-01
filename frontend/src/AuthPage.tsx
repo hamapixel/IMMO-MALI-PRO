@@ -1,5 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Workspace from './Workspace';
+import {AppLoading,AppUnavailable} from './AppStatus';
+import {SESSION_CHECK_EVENT} from './sessionEvents';
 import {DeviceControls} from './DeviceControls';
 import {recordServerContact} from './device';
 import { ArrowLeft, Building2, Eye, EyeOff, LockKeyhole, ShieldCheck } from 'lucide-react';
@@ -12,6 +14,12 @@ export default function AuthPage(){
  const [page,setPage]=useState<Page>(location.hash.startsWith('#reset?')?'reset':'login');
  const [state,setState]=useState<AuthState>({state:'anonymous'});
  const [loading,setLoading]=useState(true);
+ const [unavailable,setUnavailable]=useState(false);
+ const stateRef=useRef<AuthState>({state:'anonymous'});
+ const blockedRef=useRef(true);
+ const busyRef=useRef(false);
+ const probeRef=useRef<(blocking?:boolean)=>void>(()=>{});
+ const cancelRef=useRef<()=>void>(()=>{});
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
  const [message,setMessage]=useState('');
@@ -26,13 +34,45 @@ export default function AuthPage(){
  const [recovery,setRecovery]=useState(false);
  const [codes,setCodes]=useState<string[]>([]);
  useEffect(()=>{
-   const controller=new AbortController();
-   session(controller.signal).then(s=>{if(!controller.signal.aborted){setState(s);void recordServerContact();}}).catch(()=>{if(!controller.signal.aborted)setError('Connexion au serveur impossible.');}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});
-   return()=>controller.abort();
+   let alive=true, pending:AbortController|null=null, deadline:ReturnType<typeof setTimeout>|undefined;
+   const cancel=()=>{if(deadline!==undefined)clearTimeout(deadline);deadline=undefined;pending?.abort();pending=null;};
+   const failed=()=>{blockedRef.current=true;setUnavailable(true);setLoading(false);};
+   const verify=(blocking=false)=>{
+     if(!alive||busyRef.current||pending)return;
+     const controller=new AbortController();pending=controller;
+     if(blocking){blockedRef.current=true;setLoading(true);setUnavailable(false);}
+     deadline=setTimeout(()=>{if(!alive||pending!==controller)return;cancel();failed();},12000);
+     session(controller.signal).then(s=>{
+       if(!alive||controller.signal.aborted||pending!==controller)return;
+       cancel();
+       const previous=stateRef.current;
+       if(previous.state==='authenticated'&&(s.state!=='authenticated'||s.user.id!==previous.user.id)){
+         setCodes([]);setPassword('');setCode('');setRecovery(false);
+         setPage('login');setError('');
+         setMessage(s.state==='authenticated'?'Le compte actif a changé.':'Votre session a expiré. Reconnectez-vous pour continuer.');
+       }
+       stateRef.current=s;blockedRef.current=false;
+       setState(s);setUnavailable(false);setLoading(false);void recordServerContact();
+     }).catch(()=>{if(!alive||controller.signal.aborted||pending!==controller)return;cancel();failed();});
+   };
+   const recheck=()=>{if(stateRef.current.state==='authenticated'||blockedRef.current)verify();};
+   const visible=()=>{if(document.visibilityState==='visible')recheck();};
+   const networkLost=()=>{if(stateRef.current.state==='authenticated'||blockedRef.current){cancel();verify(true);}};
+   const networkBack=()=>{if(blockedRef.current){cancel();verify(true);}else recheck();};
+   probeRef.current=verify;cancelRef.current=cancel;
+   verify(true);
+   window.addEventListener('focus',recheck);
+   window.addEventListener('pageshow',recheck);
+   window.addEventListener('online',networkBack);
+   window.addEventListener('offline',networkLost);
+   window.addEventListener(SESSION_CHECK_EVENT,recheck);
+   document.addEventListener('visibilitychange',visible);
+   const interval=setInterval(()=>{if(document.visibilityState!=='hidden')recheck();},60000);
+   return()=>{alive=false;cancel();clearInterval(interval);window.removeEventListener('focus',recheck);window.removeEventListener('pageshow',recheck);window.removeEventListener('online',networkBack);window.removeEventListener('offline',networkLost);window.removeEventListener(SESSION_CHECK_EVENT,recheck);document.removeEventListener('visibilitychange',visible);};
  },[]);
  function navigate(next:Page){setPage(next);setError('');setMessage('');setPassword('');setVisible(false);setCode('');setRecovery(false);}
- function accept(s:AuthState){setState(s);setPassword('');setCode('');setRecovery(false);if(s.state==='authenticated')setCodes(s.recovery_codes??[]);}
- async function run(action:()=>Promise<void>){if(busy)return;setBusy(true);setError('');setMessage('');try{await action();}catch(e){setError(e instanceof Error?e.message:'Opération impossible.');}finally{setBusy(false);}}
+ function accept(s:AuthState){cancelRef.current();stateRef.current=s;blockedRef.current=false;setUnavailable(false);setLoading(false);setState(s);setPassword('');setCode('');setRecovery(false);if(s.state==='authenticated')setCodes(s.recovery_codes??[]);}
+ async function run(action:()=>Promise<void>){if(busyRef.current)return;busyRef.current=true;cancelRef.current();setBusy(true);setError('');setMessage('');try{await action();}catch(e){setError(e instanceof Error?e.message:'Opération impossible.');}finally{busyRef.current=false;setBusy(false);}}
  function submit(e:FormEvent){e.preventDefault();void run(async()=>{
    if(state.state==='enroll'||state.state==='mfa'){accept(await post<AuthState>('mfa/verify/',{code,recovery}));return;}
    if(page==='login'){accept(await post<AuthState>('login/',{identity,password}));return;}
@@ -43,13 +83,15 @@ export default function AuthPage(){
    if(page==='forgot'){const result=await post<{detail:string}>('password/reset/',{email});setMessage(result.detail);return;}
    const params=resetParams();
    const result=await post<{detail:string}>('password/confirm/',{uid:params.get('uid'),token:params.get('token'),password});
-   history.replaceState(null,'',location.pathname+location.search);setState({state:'anonymous'});navigate('login');setMessage(result.detail);
+   history.replaceState(null,'',location.pathname+location.search);accept({state:'anonymous'});navigate('login');setMessage(result.detail);
  });}
  function signOut(){void run(async()=>{accept(await post<AuthState>('logout/',{}));setCodes([]);navigate('login');});}
  const passwordField=<label className="auth-field">Mot de passe<div className="password-wrap"><input type={visible?'text':'password'} required value={password} onChange={e=>setPassword(e.target.value)} autoComplete={page==='login'?'current-password':'new-password'} minLength={page==='login'?1:12} maxLength={128}/><button type="button" className="eye" aria-label={visible?'Masquer le mot de passe':'Afficher le mot de passe'} onClick={()=>setVisible(v=>!v)}>{visible?<EyeOff size={19}/>:<Eye size={19}/>}</button></div></label>;
+ if(loading)return <AppLoading full label="Vérification de votre session…"/>;
+ if(unavailable)return <AppUnavailable title="Serveur momentanément inaccessible" description="Votre session n’a pas été déclarée expirée. Vérifiez la connexion ou le serveur, puis réessayez. Aucune opération n’est renvoyée automatiquement." onRetry={()=>probeRef.current(true)}/>;
  const challenge=state.state==='mfa'||state.state==='enroll';
  if(!loading&&state.state==='authenticated'&&page!=='reset'&&codes.length===0){
-   return <Workspace user={state.user} onLogout={signOut} busy={busy} error={error} onReauthenticate={()=>{setCodes([]);setState({state:'anonymous'});navigate('login');setMessage('Invitation acceptée. Reconnectez-vous pour activer votre accès professionnel.');}}/>;
+   return <Workspace key={state.user.id} user={state.user} onLogout={signOut} busy={busy} error={error} onReauthenticate={()=>{setCodes([]);accept({state:'anonymous'});navigate('login');setMessage('Invitation acceptée. Reconnectez-vous pour activer votre accès professionnel.');}}/>;
  }
  return <main className="auth-shell"><div className="auth-device"><DeviceControls/></div>
    <section className="auth-panel">
@@ -58,7 +100,7 @@ export default function AuthPage(){
      <div className="auth-brand"><img src="/logo.svg" width="46" height="46" alt=""/><div><strong>IMMO MALI PRO</strong><small>Une solution BTDIGIT</small></div></div>
      {error&&<p className="auth-error" role="alert">{error}</p>}
      {message&&<p className="auth-success" role="status">{message}</p>}
-     {loading?<p role="status">Vérification de votre session…</p>:state.state==='authenticated'&&page!=='reset'?<>
+     {state.state==='authenticated'&&page!=='reset'?<>
        <div className="auth-icon"><ShieldCheck/></div><h2>Bienvenue, {state.user.name}</h2><p className="auth-sub">{roles[state.user.account_type]}</p>
        {codes.length>0&&<section className="recovery-box"><h3>Conservez vos codes de récupération</h3><p>Ils ne seront affichés qu’une fois. Chaque code est utilisable une seule fois.</p><div className="recovery-grid">{codes.map(c=><code key={c}>{c}</code>)}</div><button type="button" className="auth-primary" onClick={()=>setCodes([])}>J’ai conservé mes codes</button></section>}
        <p className="auth-sub">Compte connecté. Les modules immobiliers seront activés dans les prochaines phases.</p>

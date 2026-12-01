@@ -13,6 +13,7 @@ import ClientPanel from './ClientPanel';
 import LeasePanel from './LeasePanel';
 import RentPanel from './RentPanel';
 import CashPanel from './CashPanel';
+import {AppLoading,AppErrorBoundary} from './AppStatus';
 import PayoutPanel from './PayoutPanel';
 
 type Tab=AdminTab|'roles'|'staff'|'invitations'|'audit'|'join'|'sync'|'dossier'|'my-plan'|'properties'|'branches'|'landlords'|'tenants'|'mandates'|'leases'|'rents'|'cash'|'payouts';
@@ -72,6 +73,7 @@ export default function Workspace({user,onLogout,onReauthenticate,busy,error}:{u
  if(org?.permissions.includes('cash.view'))clientTabs.push('cash');
  if(org?.kind==='agency'&&org.permissions.includes('cash.view')&&org.permissions.some(p=>['payout.create','payout.approve','report.financial'].includes(p)))clientTabs.push('payouts');
  const nav:Tab[]=admin?['home','agencies','owners','platform-users','verification','plans','platform-audit','profile','sync']:org?.is_owner?['home',...(hasProperty?['properties'] as Tab[]:[]),'branches',...clientTabs,'dossier','my-plan','roles','staff','invitations','audit','join','profile','sync']:['home',...(hasProperty?['properties'] as Tab[]:[]),...clientTabs,'join','profile','sync'];
+ useEffect(()=>{if(!loading&&!nav.includes(tab))setTab('home');},[loading,tab,nav.join('|')]);
  useEffect(()=>{let active=true;if(tab==='sync')void readServerContact().then(v=>{if(active)setLastContact(v);});return()=>{active=false;};},[tab]);
  async function verifyConnection(){setSyncBusy(true);setSyncStatus('');try{if(!await checkHealth())throw new Error();await recordServerContact();setLastContact(new Date().toISOString());setSyncStatus('Serveur disponible. Aucune opération métier en attente.');}catch{setSyncStatus('Serveur inaccessible. Réessayez lorsque la connexion est disponible.');}finally{setSyncBusy(false);}}
 
@@ -114,8 +116,8 @@ export default function Workspace({user,onLogout,onReauthenticate,busy,error}:{u
   </aside>
   <main className="workspace-main premium-main"><div className="page-heading"><div><p className="workspace-muted">{org?.name??'IMMO MALI PRO'} / {labels[tab]}</p><h1>{tab==='home'?'Tableau de bord':labels[tab]}</h1></div>{org&&<span className="workspace-pill">{org.is_owner?'Administrateur':'Collaborateur'}</span>}</div>
   {tab==='home'&&<section className="workspace-hero"><p>Votre espace sécurisé</p><h2>Bienvenue, {user.name}</h2><p>{user.account_type==='superadmin'?'Superadministration BTDIGIT':org?.name??'Espace client'}</p></section>}
-  {(error||failure)&&<p className="auth-error" role="alert">{error||failure}</p>}{message&&<p className="auth-success" role="status">{message}</p>}
-  {loading?<p className="workspace-card">Chargement des accès…</p>:<>
+  {(error||failure)&&<p className="auth-error" role="alert">{error||failure}</p>}{failure&&!org&&!admin&&<button type="button" className="workspace-button" onClick={()=>{setFailure('');setLoading(true);setRevision(n=>n+1);}}>Réessayer les accès</button>}{message&&<p className="auth-success" role="status">{message}</p>}
+  {loading?<AppLoading label="Chargement de votre espace…"/>:<AppErrorBoundary key={orgId+'-'+tab}>
 
    {tab==='home'&&!admin&&<section className="workspace-card"><h2>{org?'Mon organisation':'Mon compte'}</h2><p className="workspace-muted">{org?(org.is_owner?'Vous êtes administrateur de cette organisation. Gérez vos collaborateurs quand vous le souhaitez.':'Accès collaborateur : vos droits sont définis par votre organisation.'):'Aucune organisation associée à ce compte.'}</p>{org&&<div className="dashboard-metrics"><article><ShieldCheck size={23}/><strong>{org.permissions.length}</strong><span>Permissions disponibles</span></article><article><Building2 size={23}/><strong>{orgs.length}</strong><span>Organisations accessibles</span></article><article><Users size={23}/><strong>{org.is_owner?'Directeur':'Employé'}</strong><span>Votre accès</span></article></div>}<button className="workspace-button mt-3" onClick={()=>{setLoading(true);setRevision(n=>n+1);}}>Actualiser mes accès</button></section>}
    {org?.is_owner&&tab==='roles'&&<div className="workspace-grid"><section className="workspace-card"><h2>{editing===null?'Créer un rôle':'Modifier un rôle'}</h2><form onSubmit={saveRole}><label className="auth-field">Nom du rôle<input value={roleName} onChange={e=>setRoleName(e.target.value)} maxLength={80} required/></label><div className="workspace-permissions">{Object.entries(catalog).map(([code,label])=><label className="workspace-check" key={code}><input type="checkbox" checked={permissions.includes(code)} onChange={()=>setPermissions(p=>toggle(p,code))}/>{label}</label>)}</div><button className="auth-primary" disabled={pending}>Enregistrer le rôle</button>{editing!==null&&<button type="button" className="workspace-button" onClick={resetRole}>Annuler</button>}</form></section><section className="workspace-card"><h2>Rôles disponibles</h2><FilteredList items={roles} searchText={r=>r.name} label="un rôle" renderItem={r=><article className="workspace-item" key={r.id}><h3>{r.name}</h3><p className="workspace-muted">{r.permissions.length} permissions</p><button className="workspace-button mt-2" onClick={()=>{setEditing(r.id);setRoleName(r.name);setPermissions(r.permissions);}} disabled={pending}>Modifier</button></article>}/></section></div>}
@@ -134,6 +136,6 @@ export default function Workspace({user,onLogout,onReauthenticate,busy,error}:{u
    {org&&!admin&&tab==='cash'&&<CashPanel key={org.id} org={org}/>}
    {org&&!admin&&tab==='payouts'&&<PayoutPanel key={org.id} org={org}/>}
    {tab==='sync'&&<section className="workspace-card"><h2>Connexion au serveur</h2><p className="workspace-muted">Dernier contact enregistré sur cet appareil : {lastContact?new Date(lastContact).toLocaleString('fr-FR'):'Non enregistré'}</p><p className="workspace-muted">Le stockage local ne contient aucune donnée métier privée dans cette phase. La synchronisation des opérations sera ajoutée avec les modules immobiliers.</p><button type="button" className="workspace-button mt-3" disabled={syncBusy} onClick={()=>void verifyConnection()}>{syncBusy?'Vérification…':'Vérifier la connexion'}</button>{syncStatus&&<p role="status" className="workspace-muted mt-3">{syncStatus}</p>}</section>}
-  </>}
+  </AppErrorBoundary>}
  </main>{confirmation&&<Modal title={confirmation.title} onClose={()=>setConfirmation(null)}><p>{confirmation.description}</p><div className="dialog-actions"><button type="button" className="workspace-button" onClick={()=>setConfirmation(null)}>Annuler</button><button type="button" className="danger-button" onClick={()=>{const action=confirmation.action;setConfirmation(null);action();}}>Confirmer</button></div></Modal>}</div>;
 }

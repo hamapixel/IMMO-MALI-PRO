@@ -1,3 +1,4 @@
+import {apiFetch} from './sessionEvents';
 export type Organization={id:string;name:string;kind:'agency'|'owner';is_owner:boolean;permissions:string[]};
 export type Role={id:number;name:string;permissions:string[]};
 export type Member={id:number;name:string;email:string;active:boolean;is_owner:boolean;role_ids:number[]};
@@ -14,12 +15,12 @@ async function parse<T>(r:Response):Promise<T>{
  return data as T;
 }
 export async function getOrganizations(signal?:AbortSignal):Promise<Organization[]>{
- return parse(await fetch(base,{credentials:'same-origin',cache:'no-store',signal}));
+ return parse(await apiFetch(base,{credentials:'same-origin',cache:'no-store',signal}));
 }
 export async function getOrg<T>(path:string,signal?:AbortSignal):Promise<T>{
- return parse(await fetch(base+path,{credentials:'same-origin',cache:'no-store',signal}));
+ return parse(await apiFetch(base+path,{credentials:'same-origin',cache:'no-store',signal}));
 }
 export async function mutateOrg<T>(path:string,data:object,method:'POST'|'PATCH'='POST'):Promise<T>{
- const token=await parse<{csrfToken:string}>(await fetch('/api/v1/auth/csrf/',{credentials:'same-origin',cache:'no-store'}));
- return parse(await fetch(base+path,{method,credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRFToken':token.csrfToken},body:JSON.stringify(data)}));
+ const token=await parse<{csrfToken:string}>(await apiFetch('/api/v1/auth/csrf/',{credentials:'same-origin',cache:'no-store'}));
+ return parse(await apiFetch(base+path,{method,credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRFToken':token.csrfToken},body:JSON.stringify(data)}));
 }

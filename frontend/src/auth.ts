@@ -13,7 +13,11 @@ async function parse<T>(response:Response):Promise<T>{
   return value as T;
 }
 export async function session(signal?:AbortSignal):Promise<AuthState>{
-  return parse(await fetch(base+'session/',{credentials:'same-origin',cache:'no-store',signal}));
+  const data=await parse<AuthState>(await fetch(base+'session/',{credentials:'same-origin',cache:'no-store',signal}));
+  if(!data||!['anonymous','enroll','mfa','authenticated'].includes(data.state))throw new Error('Réponse de session invalide.');
+  if(data.state==='authenticated'&&(!data.user||typeof data.user.id!=='number'||typeof data.user.name!=='string'||!['agency','owner','client','superadmin'].includes(data.user.account_type)))throw new Error('Session invalide.');
+  if(data.state==='enroll'&&(typeof data.secret!=='string'||typeof data.qr!=='string'))throw new Error('Session invalide.');
+  return data;
 }
 export async function post<T>(path:string,data:object):Promise<T>{
   const token=await parse<{csrfToken:string}>(await fetch(base+'csrf/',{credentials:'same-origin',cache:'no-store'}));
