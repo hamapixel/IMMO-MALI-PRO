@@ -213,3 +213,9 @@ body{background:var(--canvas);color:var(--text)}.auth-panel,.workspace-card,.wor
 .app-loader-mark{position:relative;width:86px;height:86px;display:grid;place-items:center}.app-loader-mark img,.app-status-logo{border-radius:14px}.app-loader-ring{position:absolute;inset:0;border:3px solid var(--line);border-top-color:var(--accent);border-right-color:#d4aa54;border-radius:50%;animation:immo-spin .95s linear infinite}
 .app-status-inline .app-loader-mark{width:66px;height:66px}.app-status-inline .app-loader-mark img{width:44px;height:44px;border-radius:10px}
 @keyframes immo-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.app-loader-ring{animation:none;border-color:var(--accent)}}
+
+/* Discreet loading within the workspace; the branded screen is for application startup. */
+.module-loading{min-height:32px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px;padding:4px 8px}
+.module-loading-line{display:inline-flex;align-items:center;gap:8px}
+.module-spinner{width:14px;height:14px;flex:none;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:immo-spin .95s linear infinite}
+@media(prefers-reduced-motion:reduce){.module-spinner{animation:none;border-color:var(--accent)}}

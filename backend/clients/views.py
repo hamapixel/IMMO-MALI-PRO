@@ -161,6 +161,8 @@ def add_role(request,org_id,role,client_id):
             setattr(c,target_field,False);c.save(update_fields=[target_field])
             audit(org,request.user,"client.role_removed",c.pk,{"role":target,"reason":reason.strip()})
         elif not getattr(c,target_field):
+            if payload.get("confirmed") is not True:
+                raise ValidationError("Confirmez explicitement la seconde relation du client.")
             setattr(c,target_field,True);c.save(update_fields=[target_field])
             audit(org,request.user,"client.role_added",c.pk,{"role":target})
     return Response(data(c,True))

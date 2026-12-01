@@ -59,8 +59,8 @@ export default function AuthPage(){
    };
    const recheck=()=>{if(stateRef.current.state==='authenticated'||blockedRef.current)verify();};
    const visible=()=>{if(document.visibilityState==='visible')recheck();};
-   const networkLost=()=>{if(stateRef.current.state==='authenticated'||blockedRef.current){cancel();verify(true);}};
-   const networkBack=()=>{if(blockedRef.current){cancel();verify(true);}else recheck();};
+   const networkLost=()=>{if(stateRef.current.state==='authenticated'||blockedRef.current){cancel();verify();}};
+   const networkBack=()=>{if(blockedRef.current){cancel();verify();}else recheck();};
    probeRef.current=verify;cancelRef.current=cancel;
    verify(true);
    window.addEventListener('focus',recheck);
@@ -90,7 +90,7 @@ export default function AuthPage(){
  function signOut(){void run(async()=>{accept(await post<AuthState>('logout/',{}));setCodes([]);navigate('login');});}
  const passwordField=<label className="auth-field">Mot de passe<div className="password-wrap"><input type={visible?'text':'password'} required value={password} onChange={e=>setPassword(e.target.value)} autoComplete={page==='login'?'current-password':'new-password'} minLength={page==='login'?1:12} maxLength={128}/><button type="button" className="eye" aria-label={visible?'Masquer le mot de passe':'Afficher le mot de passe'} onClick={()=>setVisible(v=>!v)}>{visible?<EyeOff size={19}/>:<Eye size={19}/>}</button></div></label>;
  if(loading)return <AppLoading full label="Vérification de votre session…"/>;
- if(unavailable)return <AppUnavailable title="Serveur momentanément inaccessible" description="Votre session n’a pas été déclarée expirée. Vérifiez la connexion ou le serveur, puis réessayez. Aucune opération n’est renvoyée automatiquement." onRetry={()=>probeRef.current(true)}/>;
+ if(unavailable)return <AppUnavailable title="Serveur momentanément inaccessible" description="Votre session n’a pas été déclarée expirée. Vérifiez la connexion ou le serveur, puis réessayez. Aucune opération n’est renvoyée automatiquement." onRetry={()=>probeRef.current()}/>;
  const challenge=state.state==='mfa'||state.state==='enroll';
  if(!loading&&state.state==='authenticated'&&page!=='reset'&&codes.length===0){
    return <Workspace key={state.user.id} initialNavigation={navigationRef.current} onNavigationChange={v=>{navigationRef.current=v;}} user={state.user} onLogout={signOut} busy={busy} error={error} onReauthenticate={()=>{setCodes([]);accept({state:'anonymous'});navigate('login');setMessage('Invitation acceptée. Reconnectez-vous pour activer votre accès professionnel.');}}/>;
@@ -105,7 +105,7 @@ export default function AuthPage(){
      {state.state==='authenticated'&&page!=='reset'?<>
        <div className="auth-icon"><ShieldCheck/></div><h2>Bienvenue, {state.user.name}</h2><p className="auth-sub">{roles[state.user.account_type]}</p>
        {codes.length>0&&<section className="recovery-box"><h3>Conservez vos codes de récupération</h3><p>Ils ne seront affichés qu’une fois. Chaque code est utilisable une seule fois.</p><div className="recovery-grid">{codes.map(c=><code key={c}>{c}</code>)}</div><button type="button" className="auth-primary" onClick={()=>setCodes([])}>J’ai conservé mes codes</button></section>}
-       <p className="auth-sub">Compte connecté. Les modules immobiliers seront activés dans les prochaines phases.</p>
+       <p className="auth-sub">Votre compte est sécurisé. Conservez vos codes de récupération pour accéder à votre espace.</p>
        <button className="auth-primary" disabled={busy} onClick={signOut}>Se déconnecter</button>
      </>:<form onSubmit={submit}>
        {challenge?<><div className="auth-icon"><ShieldCheck/></div><h2>{state.state==='enroll'?'Sécurisez votre compte':'Vérification de sécurité'}</h2><p className="auth-sub">{state.state==='enroll'?'Scannez le QR code avec votre application d’authentification, puis saisissez le code.':'Saisissez le code de votre application d’authentification.'}</p>

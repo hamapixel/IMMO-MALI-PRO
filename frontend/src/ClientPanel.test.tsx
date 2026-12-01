@@ -69,3 +69,15 @@ it('does not add a second relation before confirmation',async()=>{
  fireEvent.click(screen.getByRole('button',{name:'Annuler'}));
  expect(clientMutate).not.toHaveBeenCalled();
 });
+
+it('adds a second relationship only after explicit confirmation',async()=>{
+ const client={id:3,reference:'12345678-1234',name:'Client test',kind:'person',first_name:'Client',last_name:'test',company_name:'',phone:'',whatsapp:'',email:'',address:'',is_landlord:false,is_tenant:true,active:true};
+ vi.mocked(clientGet).mockImplementation(async path=>path.includes('documents/')?[]:path==='org/tenant/3/'?client:{items:[client],count:1,page:1,pages:1});
+ vi.mocked(clientMutate).mockResolvedValue({...client,is_landlord:true});
+ render(<ClientPanel org={org} tab="tenants"/>);
+ fireEvent.click(await screen.findByRole('button',{name:'Détails'}));
+ fireEvent.click(await screen.findByRole('button',{name:'Ajouter la relation bailleur'}));
+ expect(clientMutate).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole('button',{name:'Confirmer l’ajout'}));
+ await waitFor(()=>expect(clientMutate).toHaveBeenCalledWith('org/tenant/3/role/',{role:'landlord',action:'add',confirmed:true}));
+});
