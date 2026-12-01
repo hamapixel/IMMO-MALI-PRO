@@ -1,24 +1,29 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { Suspense, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { getOrganizations,getOrg,mutateOrg,type Organization,type Role,type Member,type Invitation,type Audit } from './organizations';
 import type { User } from './auth';
-import { LayoutDashboard, Users, ShieldCheck, MailPlus, History, UserRound, Link2, RefreshCw, PanelLeftClose, PanelLeftOpen, Menu, X, LogOut, Building2, Search, ChevronLeft, ChevronRight, FileCheck, House, CreditCard, Wallet, Percent, type LucideIcon } from 'lucide-react';
+import { LayoutDashboard, Users, ShieldCheck, MailPlus, History, UserRound, Link2, RefreshCw, PanelLeftClose, PanelLeftOpen, Menu, X, LogOut, Building2, Search, ChevronLeft, ChevronRight, FileCheck, House, CreditCard, Wallet, Percent, Map, ShoppingBag, type LucideIcon } from 'lucide-react';
 import { DeviceControls, Modal } from './DeviceControls';
 import { recordServerContact, readServerContact } from './device';
 import { checkHealth } from './api';
-import PlatformPanel, {type AdminTab} from './PlatformPanel';
-import DossierPanel from './DossierPanel';
-import MyPlanPanel from './MyPlanPanel';
-import PropertyPanel from './PropertyPanel';
-import ClientPanel from './ClientPanel';
-import LeasePanel from './LeasePanel';
-import RentPanel from './RentPanel';
-import CashPanel from './CashPanel';
+import type {AdminTab} from './PlatformPanel';
 import {AppLoading,AppErrorBoundary} from './AppStatus';
-import PayoutPanel from './PayoutPanel';
+import {lazyScreen} from './lazyScreen';
 
-type Tab=AdminTab|'roles'|'staff'|'invitations'|'audit'|'join'|'sync'|'dossier'|'my-plan'|'properties'|'branches'|'landlords'|'tenants'|'mandates'|'leases'|'rents'|'cash'|'payouts';
-const labels:Record<Tab,string>={home:'Accueil',roles:'Rôles et permissions',staff:'Personnel',invitations:'Invitations',audit:'Journal d’audit',join:'Rejoindre une organisation',profile:'Mon profil',sync:'Connexion et synchronisation',agencies:'Agences immobilières',owners:'Propriétaires indépendants',verification:'Vérifications','platform-users':'Utilisateurs',plans:'Abonnements','platform-audit':'Audit plateforme',dossier:'Dossier administratif','my-plan':'Mon abonnement',properties:'Patrimoine immobilier',branches:'Agences et succursales',landlords:'Bailleurs',tenants:'Locataires',mandates:'Mandats de gestion',leases:'Contrats et baux',rents:'Loyers et encaissements',cash:'Caisse et comptabilité',payouts:'Commissions et reversements'};
-const icons:Record<Tab,LucideIcon>={home:LayoutDashboard,roles:ShieldCheck,staff:Users,invitations:MailPlus,audit:History,join:Link2,profile:UserRound,sync:RefreshCw,agencies:Building2,owners:House,verification:FileCheck,'platform-users':Users,plans:CreditCard,'platform-audit':History,dossier:FileCheck,'my-plan':CreditCard,properties:House,branches:Building2,landlords:UserRound,tenants:Users,mandates:FileCheck,leases:FileCheck,rents:CreditCard,cash:Wallet,payouts:Percent};
+const PlatformPanel=lazyScreen(()=>import('./PlatformPanel'));
+const DossierPanel=lazyScreen(()=>import('./DossierPanel'));
+const MyPlanPanel=lazyScreen(()=>import('./MyPlanPanel'));
+const PropertyPanel=lazyScreen(()=>import('./PropertyPanel'));
+const ClientPanel=lazyScreen(()=>import('./ClientPanel'));
+const LeasePanel=lazyScreen(()=>import('./LeasePanel'));
+const RentPanel=lazyScreen(()=>import('./RentPanel'));
+const CashPanel=lazyScreen(()=>import('./CashPanel'));
+const PayoutPanel=lazyScreen(()=>import('./PayoutPanel'));
+const LandPanel=lazyScreen(()=>import('./LandPanel'));
+
+
+type Tab=AdminTab|'roles'|'staff'|'invitations'|'audit'|'join'|'sync'|'dossier'|'my-plan'|'properties'|'branches'|'landlords'|'tenants'|'mandates'|'leases'|'rents'|'cash'|'payouts'|'land'|'buyers'|'sellers';
+const labels:Record<Tab,string>={home:'Accueil',roles:'Rôles et permissions',staff:'Personnel',invitations:'Invitations',audit:'Journal d’audit',join:'Rejoindre une organisation',profile:'Mon profil',sync:'Connexion et synchronisation',agencies:'Agences immobilières',owners:'Propriétaires indépendants',verification:'Vérifications','platform-users':'Utilisateurs',plans:'Abonnements','platform-audit':'Audit plateforme',dossier:'Dossier administratif','my-plan':'Mon abonnement',properties:'Patrimoine immobilier',branches:'Agences et succursales',landlords:'Bailleurs',tenants:'Locataires',mandates:'Mandats de gestion',leases:'Contrats et baux',rents:'Loyers et encaissements',cash:'Caisse et comptabilité',payouts:'Commissions et reversements',land:'Foncier et réservations',buyers:'Acheteurs',sellers:'Vendeurs'};
+const icons:Record<Tab,LucideIcon>={home:LayoutDashboard,roles:ShieldCheck,staff:Users,invitations:MailPlus,audit:History,join:Link2,profile:UserRound,sync:RefreshCw,agencies:Building2,owners:House,verification:FileCheck,'platform-users':Users,plans:CreditCard,'platform-audit':History,dossier:FileCheck,'my-plan':CreditCard,properties:House,branches:Building2,landlords:UserRound,tenants:Users,mandates:FileCheck,leases:FileCheck,rents:CreditCard,cash:Wallet,payouts:Percent,land:Map,buyers:ShoppingBag,sellers:UserRound};
 const auditLabels:Record<string,string>={'organization.created':'Organisation créée','role.created':'Rôle créé','role.updated':'Rôle modifié','membership.updated':'Accès employé modifié','invitation.created':'Invitation créée','invitation.accepted':'Invitation acceptée','invitation.revoked':'Invitation révoquée','branch.created':'Succursale créée','branch.updated':'Succursale modifiée','property.created':'Bien créé','property.updated':'Bien modifié','property.assignment':'Affectations modifiées','unit.created':'Logement créé','unit.updated':'Logement modifié','property.photo_added':'Photo ajoutée','property.photo_removed':'Photo retirée','client.role_removed':'Relation client retirée','client.created':'Client créé','client.updated':'Client modifié','client.role_added':'Relation client ajoutée','client.assignment':'Affectations client modifiées','ownership.created':'Bien rattaché à un bailleur','mandate.created':'Mandat créé','mandate.updated':'Mandat modifié','mandate.active':'Mandat activé','mandate.ended':'Mandat terminé','client.document_added':'Document client ajouté','client.document_removed':'Document client retiré','client.document_downloaded':'Document client téléchargé','rent.generated':'Échéances générées','rent.operation_created':'Opération financière enregistrée','rent.operation_reversed':'Opération financière annulée','rent.receipt_printed':'Justificatif imprimé'};
 function toggle<T>(values:T[],v:T){return values.includes(v)?values.filter(x=>x!==v):[...values,v];}
 function FilteredList<T>({items,searchText,renderItem,label}:{items:T[];searchText:(item:T)=>string;renderItem:(item:T)=>ReactNode;label:string}){
@@ -73,6 +78,7 @@ export default function Workspace({user,onLogout,onReauthenticate,busy,error,ini
  if(org?.permissions.some(p=>['rent.collect','rent.reverse','receipt.print'].includes(p)))clientTabs.push('rents');
  if(org?.permissions.includes('cash.view'))clientTabs.push('cash');
  if(org?.kind==='agency'&&org.permissions.includes('cash.view')&&org.permissions.some(p=>['payout.create','payout.approve','report.financial'].includes(p)))clientTabs.push('payouts');
+ if(org?.permissions.includes('land.view'))clientTabs.push('land','buyers','sellers');
  const nav:Tab[]=admin?['home','agencies','owners','platform-users','verification','plans','platform-audit','profile','sync']:org?.is_owner?['home',...(hasProperty?['properties'] as Tab[]:[]),'branches',...clientTabs,'dossier','my-plan','roles','staff','invitations','audit','join','profile','sync']:['home',...(hasProperty?['properties'] as Tab[]:[]),...clientTabs,'join','profile','sync'];
  useEffect(()=>{if(!loading&&!nav.includes(tab))setTab('home');else if(!loading)onNavigationChange?.({orgId,tab});},[loading,tab,orgId,nav.join('|'),onNavigationChange]);
  useEffect(()=>{let active=true;if(tab==='sync')void readServerContact().then(v=>{if(active)setLastContact(v);});return()=>{active=false;};},[tab]);
@@ -118,7 +124,7 @@ export default function Workspace({user,onLogout,onReauthenticate,busy,error,ini
   <main className="workspace-main premium-main"><div className="page-heading"><div><p className="workspace-muted">{org?.name??'IMMO MALI PRO'} / {labels[tab]}</p><h1>{tab==='home'?'Tableau de bord':labels[tab]}</h1></div>{org&&<span className="workspace-pill">{org.is_owner?'Administrateur':'Collaborateur'}</span>}</div>
   {tab==='home'&&<section className="workspace-hero"><p>Votre espace sécurisé</p><h2>Bienvenue, {user.name}</h2><p>{user.account_type==='superadmin'?'Superadministration BTDIGIT':org?.name??'Espace client'}</p></section>}
   {(error||failure)&&<p className="auth-error" role="alert">{error||failure}</p>}{failure&&!org&&!admin&&<button type="button" className="workspace-button" onClick={()=>{setFailure('');setLoading(true);setRevision(n=>n+1);}}>Réessayer les accès</button>}{message&&<p className="auth-success" role="status">{message}</p>}
-  {loading?<AppLoading label="Chargement de votre espace…"/>:<AppErrorBoundary key={orgId+'-'+tab}>
+  {loading?<AppLoading label="Chargement de votre espace…"/>:<AppErrorBoundary key={orgId+'-'+tab}><Suspense fallback={<AppLoading label="Chargement de la rubrique…"/>}>
 
    {tab==='home'&&!admin&&<section className="workspace-card"><h2>{org?'Mon organisation':'Mon compte'}</h2><p className="workspace-muted">{org?(org.is_owner?'Vous êtes administrateur de cette organisation. Gérez vos collaborateurs quand vous le souhaitez.':'Accès collaborateur : vos droits sont définis par votre organisation.'):'Aucune organisation associée à ce compte.'}</p>{org&&<div className="dashboard-metrics"><article><ShieldCheck size={23}/><strong>{org.permissions.length}</strong><span>Permissions disponibles</span></article><article><Building2 size={23}/><strong>{orgs.length}</strong><span>Organisations accessibles</span></article><article><Users size={23}/><strong>{org.is_owner?'Directeur':'Employé'}</strong><span>Votre accès</span></article></div>}<button className="workspace-button mt-3" onClick={()=>{setLoading(true);setRevision(n=>n+1);}}>Actualiser mes accès</button></section>}
    {org?.is_owner&&tab==='roles'&&<div className="workspace-grid"><section className="workspace-card"><h2>{editing===null?'Créer un rôle':'Modifier un rôle'}</h2><form onSubmit={saveRole}><label className="auth-field">Nom du rôle<input value={roleName} onChange={e=>setRoleName(e.target.value)} maxLength={80} required/></label><div className="workspace-permissions">{Object.entries(catalog).map(([code,label])=><label className="workspace-check" key={code}><input type="checkbox" checked={permissions.includes(code)} onChange={()=>setPermissions(p=>toggle(p,code))}/>{label}</label>)}</div><button className="auth-primary" disabled={pending}>Enregistrer le rôle</button>{editing!==null&&<button type="button" className="workspace-button" onClick={resetRole}>Annuler</button>}</form></section><section className="workspace-card"><h2>Rôles disponibles</h2><FilteredList items={roles} searchText={r=>r.name} label="un rôle" renderItem={r=><article className="workspace-item" key={r.id}><h3>{r.name}</h3><p className="workspace-muted">{r.permissions.length} permissions</p><button className="workspace-button mt-2" onClick={()=>{setEditing(r.id);setRoleName(r.name);setPermissions(r.permissions);}} disabled={pending}>Modifier</button></article>}/></section></div>}
@@ -131,12 +137,13 @@ export default function Workspace({user,onLogout,onReauthenticate,busy,error,ini
    {org?.is_owner&&!admin&&tab==='dossier'&&<DossierPanel key={org.id} orgId={org.id}/>}
    {org?.is_owner&&!admin&&tab==='my-plan'&&<MyPlanPanel key={org.id} orgId={org.id}/>}
    {org&&!admin&&(tab==='properties'||tab==='branches')&&<PropertyPanel key={org.id+'-'+tab} org={org} tab={tab}/>}
-   {org&&!admin&&(tab==='landlords'||tab==='tenants'||tab==='mandates')&&<ClientPanel key={org.id+'-'+tab} org={org} tab={tab}/>}
+   {org&&!admin&&(tab==='landlords'||tab==='tenants'||tab==='mandates'||tab==='buyers'||tab==='sellers')&&<ClientPanel key={org.id+'-'+tab} org={org} tab={tab}/>}
    {org&&!admin&&tab==='leases'&&<LeasePanel key={org.id} org={org}/>}
    {org&&!admin&&tab==='rents'&&<RentPanel key={org.id} org={org}/>}
    {org&&!admin&&tab==='cash'&&<CashPanel key={org.id} org={org}/>}
    {org&&!admin&&tab==='payouts'&&<PayoutPanel key={org.id} org={org}/>}
+   {org&&!admin&&tab==='land'&&<LandPanel key={org.id} org={org}/>}
    {tab==='sync'&&<section className="workspace-card"><h2>Connexion au serveur</h2><p className="workspace-muted">Dernier contact enregistré sur cet appareil : {lastContact?new Date(lastContact).toLocaleString('fr-FR'):'Non enregistré'}</p><p className="workspace-muted">Les données privées nécessitent une connexion au serveur. Les opérations financières ne sont pas renvoyées automatiquement après une interruption.</p><button type="button" className="workspace-button mt-3" disabled={syncBusy} onClick={()=>void verifyConnection()}>{syncBusy?'Vérification…':'Vérifier la connexion'}</button>{syncStatus&&<p role="status" className="workspace-muted mt-3">{syncStatus}</p>}</section>}
-  </AppErrorBoundary>}
+  </Suspense></AppErrorBoundary>}
  </main>{confirmation&&<Modal title={confirmation.title} onClose={()=>setConfirmation(null)}><p>{confirmation.description}</p><div className="dialog-actions"><button type="button" className="workspace-button" onClick={()=>setConfirmation(null)}>Annuler</button><button type="button" className="danger-button" onClick={()=>{const action=confirmation.action;setConfirmation(null);action();}}>Confirmer</button></div></Modal>}</div>;
 }

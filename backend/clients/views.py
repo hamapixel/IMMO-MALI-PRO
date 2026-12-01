@@ -16,7 +16,7 @@ from properties.models import Property
 from .models import Client, Ownership, Mandate, ClientDocument
 from .services import ensure_capacity
 
-ROLES={"landlord":("is_landlord","property.landlord.view","property.landlord.manage"),"tenant":("is_tenant","tenant.view","tenant.manage")}
+ROLES={"landlord":("is_landlord","property.landlord.view","property.landlord.manage"),"tenant":("is_tenant","tenant.view","tenant.manage"),"buyer":("is_buyer","land.view","land.manage"),"seller":("is_seller","land.view","land.manage")}
 MAX_FILE=2*1024*1024
 
 class ClientInput(serializers.Serializer):
@@ -69,7 +69,7 @@ def name(c):
 
 def data(c,private=False):
     result={"id":c.pk,"reference":str(c.reference),"name":name(c),"kind":c.kind,"first_name":c.first_name,"last_name":c.last_name,"company_name":c.company_name,
-        "phone":c.phone,"whatsapp":c.whatsapp,"email":c.email,"address":c.address,"is_landlord":c.is_landlord,"is_tenant":c.is_tenant,"active":c.active}
+        "phone":c.phone,"whatsapp":c.whatsapp,"email":c.email,"address":c.address,"is_landlord":c.is_landlord,"is_tenant":c.is_tenant,"is_buyer":c.is_buyer,"is_seller":c.is_seller,"active":c.active}
     if private:
         result.update(birth_date=c.birth_date,identity_kind=c.identity_kind,identity_number=c.identity_number,notes=c.notes)
     return result
@@ -86,6 +86,9 @@ def validate_client(c):
         raise ValidationError("Terminez les baux actifs avant de désactiver le locataire.")
     if c.pk and not c.active and c.ownerships.filter(mandates__status="active").exists():
         raise ValidationError("Terminez les mandats actifs avant de désactiver le client.")
+
+    if c.pk and not c.active and (c.land_reservations.filter(state="active").exists() or c.land_parcels.exclude(status="sold").exists()):
+        raise ValidationError("Terminez les réservations et dossiers fonciers avant de désactiver ce client.")
 
 def require_all_manage(org,m,c):
     codes=permission_codes(m)
@@ -150,11 +153,15 @@ def add_role(request,org_id,role,client_id):
         if manage not in permission_codes(m) or (target=="landlord" and org.kind!="agency"): raise PermissionDenied()
         if action=="remove":
             if not getattr(c,target_field): raise ValidationError("Cette relation n’existe pas.")
-            if not (c.is_landlord and c.is_tenant): raise ValidationError("Conservez au moins une relation sur cette fiche.")
+            if sum(bool(getattr(c,f)) for f,_,_ in ROLES.values())<=1: raise ValidationError("Conservez au moins une relation sur cette fiche.")
             if target=="landlord" and (c.ownerships.exists() or c.owner_shares.exists() or c.owner_payouts.exists() or c.owner_charges.exists()):
                 raise ValidationError("Relation bailleur protégée : cette fiche possède un bien rattaché, un mandat ou un historique financier.")
             if target=="tenant" and c.leases.exists():
                 raise ValidationError("Relation locataire protégée : cette fiche possède un historique de baux.")
+            if target=="buyer" and c.land_reservations.exists():
+                raise ValidationError("Relation acheteur protégée par un historique de réservation.")
+            if target=="seller" and c.land_parcels.exists():
+                raise ValidationError("Relation vendeur protégée par un historique foncier.")
             reason=payload.get("reason")
             if not isinstance(reason,str) or not reason.strip() or len(reason)>500:
                 raise ValidationError("Indiquez le motif du retrait (500 caractères maximum).")

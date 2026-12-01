@@ -1,8 +1,8 @@
 import {apiFetch} from './sessionEvents';
 import type {Page} from './platform';
 export type {Page};
-export type ClientRole='landlord'|'tenant';
-export type Client={id:number;reference:string;name:string;kind:'person'|'company';first_name:string;last_name:string;company_name:string;phone:string;whatsapp:string;email:string;address:string;is_landlord:boolean;is_tenant:boolean;active:boolean;birth_date?:string|null;identity_kind?:string;identity_number?:string;notes?:string};
+export type ClientRole='landlord'|'tenant'|'buyer'|'seller';
+export type Client={id:number;reference:string;name:string;kind:'person'|'company';first_name:string;last_name:string;company_name:string;phone:string;whatsapp:string;email:string;address:string;is_landlord:boolean;is_tenant:boolean;is_buyer?:boolean;is_seller?:boolean;active:boolean;birth_date?:string|null;identity_kind?:string;identity_number?:string;notes?:string};
 export type Ownership={id:number;client_id:number;client_name:string;property_id:number;property_name:string;property_reference:string};
 export type Mandate={id:number;reference:string;ownership:Ownership;starts_on:string;ends_on:string|null;commission_kind:'percent'|'fixed';commission_value:string;terms:string;status:'draft'|'active'|'ended';closed_reason:string};
 export type ClientDocument={id:number;label:string;size:number;created_at:string};

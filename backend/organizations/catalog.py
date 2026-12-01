@@ -13,6 +13,7 @@ CATALOG = {
     "rent.collect": "Encaisser un loyer",
     "rent.reverse": "Corriger un encaissement",
     "receipt.print": "Imprimer un reçu",
+    "land.view": "Consulter le foncier",
     "land.manage": "Gérer le foncier",
     "land.reserve": "Réserver une parcelle",
     "land.sell": "Valider une vente",
