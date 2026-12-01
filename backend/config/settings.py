@@ -92,3 +92,9 @@ DATA_UPLOAD_MAX_NUMBER_FILES = 1
 
 # P09: one scheduler process, hourly catch-up with organization locks.
 CELERY_BEAT_SCHEDULE = {"rent-monthly-catchup": {"task": "rentals.tasks.generate_monthly", "schedule": 3600.0}}
+
+# P18B: sandbox only, disabled by default.
+PAYDUNYA_SANDBOX_ENABLED = os.getenv("PAYDUNYA_SANDBOX_ENABLED","0") == "1" and DEBUG
+PAYDUNYA_MASTER_KEY = os.getenv("PAYDUNYA_MASTER_KEY","")
+PAYDUNYA_PRIVATE_KEY = os.getenv("PAYDUNYA_PRIVATE_KEY","")
+PAYDUNYA_TOKEN = os.getenv("PAYDUNYA_TOKEN","")
