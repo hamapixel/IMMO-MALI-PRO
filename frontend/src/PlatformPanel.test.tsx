@@ -39,3 +39,26 @@ describe('P05 plan configuration',()=>{
   await waitFor(()=>expect(platformMutate).toHaveBeenCalledWith('plans/',{name:'Essentiel',monthly_xof:10000,annual_xof:100000,pricing_kind:'paid',published:false,trial_days:0,modules:['property'],max_agencies:1,max_agents:2,max_properties:null,max_listings:null,max_roles:null,max_parcels:null,max_lots:null,max_clients:null,max_contracts:null,max_templates:null,max_documents:null,max_leases:null,max_social_housing:null,max_rent_to_own:null},'POST'));
  });
 });
+
+describe('P16 administrative subscription',()=>{
+ it('suggests a month, validates in French and assigns only with a reason',async()=>{
+  const org={id:'org1',name:'Agence test',kind:'agency',active:true,verification:'approved',created_at:'2026-11-30T10:00:00Z',founder:{email:'test@example.invalid'},subscription:null,dossier:null};
+  vi.mocked(platformGet).mockImplementation(async(path)=>path==='organizations/org1/'?org:path.startsWith('plans/')?{items:[{id:1,name:'Premium',pricing_kind:'paid',monthly_xof:25000}],count:1,page:1,pages:1}:{items:[org],count:1,page:1,pages:1});
+  vi.mocked(platformMutate).mockResolvedValue({});
+  render(<PlatformPanel tab="agencies" onPasswordChanged={()=>{}}/>);
+  fireEvent.click(await screen.findByRole('button',{name:'Voir le dossier'}));
+  await screen.findByRole('option',{name:/Premium/});
+  fireEvent.change(screen.getByLabelText('Formule'),{target:{value:'1'}});
+  const start=screen.getByLabelText(/^Début/) as HTMLInputElement;
+  const end=screen.getByLabelText(/^Fin/) as HTMLInputElement;
+  expect(start.value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  fireEvent.change(start,{target:{value:'2026-12-01'}});
+  expect(end.value).toBe('2027-01-01');
+  fireEvent.click(screen.getByRole('button',{name:'Attribuer la formule'}));
+  expect((await screen.findByRole('alert')).textContent).toContain('Renseignez le motif');
+  expect(platformMutate).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText('Motif'),{target:{value:'Test administratif'}});
+  fireEvent.click(screen.getByRole('button',{name:'Attribuer la formule'}));
+  await waitFor(()=>expect(platformMutate).toHaveBeenCalledWith('organizations/org1/subscription/',{plan_id:1,starts_on:'2026-12-01',ends_on:'2027-01-01',reason:'Test administratif'}));
+ });
+});
