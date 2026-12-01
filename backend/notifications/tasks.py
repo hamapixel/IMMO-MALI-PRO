@@ -64,3 +64,8 @@ def send_reminders():
     today=timezone.localdate()
     for pk in Organization.objects.filter(active=True).values_list("pk",flat=True).iterator(chunk_size=200):
         remind_organization(pk,today)
+
+@shared_task(ignore_result=True)
+def dispatch_push():
+    from .push import dispatch
+    dispatch()
