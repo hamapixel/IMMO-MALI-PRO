@@ -25,3 +25,13 @@ class PaymentIntent(models.Model):
             models.CheckConstraint(condition=Q(purpose="subscription",beneficiary="platform")|Q(purpose="rent",beneficiary="organization"),name="payment_beneficiary_matches"),
             models.CheckConstraint(condition=Q(state__in=["draft","cancelled","expired"]),name="payment_foundation_states"),
         ]
+
+class SandboxCheckout(models.Model):
+    intent = models.OneToOneField(PaymentIntent,on_delete=models.PROTECT,related_name="sandbox_checkout")
+    token = models.CharField(max_length=160,unique=True,null=True,blank=True)
+    checkout_url = models.URLField(max_length=300,blank=True)
+    state = models.CharField(max_length=16,default="creating",choices=[("creating","Création"),("unknown","À rapprocher"),("pending","En attente"),("completed","Test réussi"),("cancelled","Annulé"),("failed","Échec")])
+    created_at = models.DateTimeField(auto_now_add=True)
+    checked_at = models.DateTimeField(null=True,blank=True)
+    class Meta:
+        constraints=[models.CheckConstraint(condition=Q(state__in=["creating","unknown","pending","completed","cancelled","failed"]),name="sandbox_checkout_states")]
