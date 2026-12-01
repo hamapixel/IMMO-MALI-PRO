@@ -1,7 +1,9 @@
 from django.urls import path, include
 from core.views import live, ready
+from core.reports import report
 
 urlpatterns = [
+    path('api/v1/reports/<uuid:org_id>/<str:kind>/', report),
     path('api/v1/marketplace/', include('marketplace.urls')),
     path('api/v1/client-portal/', include('clientportal.urls')),
     path('api/v1/operations/', include('operations.urls')),
