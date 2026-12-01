@@ -3,6 +3,7 @@ from core.views import live, ready
 from core.reports import report
 
 urlpatterns = [
+    path('api/v1/payments/', include('payments.urls')),
     path('api/v1/reports/<uuid:org_id>/<str:kind>/', report),
     path('api/v1/marketplace/', include('marketplace.urls')),
     path('api/v1/client-portal/', include('clientportal.urls')),
