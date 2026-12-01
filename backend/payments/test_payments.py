@@ -2,12 +2,12 @@ import uuid
 from datetime import timedelta
 import pytest
 from django.utils import timezone
-from rentals.test_rentals import setup, session, User, PASSWORD, op
-from clientportal.models import AccessGrant
+from rentals.test_rentals import setup, session, op
 from platformops.models import Plan, Subscription
 from rentals.models import Operation
 from cashbook.models import Entry
-from .models import PaymentIntent
+from .models import PaymentIntent, SandboxCheckout
+from . import saspay
 
 pytestmark = pytest.mark.django_db
 ROOT = "/api/v1/payments/"
@@ -47,23 +47,71 @@ def test_expired_intent_can_be_replaced(setup):
     fresh=c.post(path,{**payload,"request_key":key()},format="json")
     assert fresh.status_code==200 and fresh.json()["id"]!=d["id"]
 
-def test_rent_only_authorized_tenant_and_remaining_balance(setup):
+def test_rent_online_disabled_manual_payment_preserved(setup):
     director,org,other,_,lease=setup
     due=lease.rent_dues.get()
-    assert op(session(director),org,lease,"rent",10000,due_id=due.pk).status_code==201
-    account=User.objects.create_user(username="payer18",password=PASSWORD)
-    now=timezone.now()
-    grant=AccessGrant.objects.create(client=lease.tenant,user=account,token_digest="a"*64,state="active",expires_at=now+timedelta(days=1),issued_by=director,claimed_at=now,approved_at=now)
-    path=ROOT+f"rent/{grant.pk}/prepare/"
-    payload={"due_id":due.pk,"request_key":key(),"amount_xof":1}
-    c=session(account)
-    assert session(other).post(path,payload,format="json").status_code==404
-    assert c.post(path,{**payload,"due_id":99999999},format="json").status_code==404
-    count=Entry.objects.count()
-    res=c.post(path,payload,format="json")
-    assert res.status_code==200,res.content
-    assert res.json()["amount_xof"]==25000 and res.json()["beneficiary"]=="organization"
-    assert c.post(path,payload,format="json").json()["id"]==res.json()["id"]
-    assert Operation.objects.count()==1 and Entry.objects.count()==count
-    grant.state="revoked";grant.revoked_at=now;grant.save()
-    assert c.post(path,payload,format="json").status_code==404
+    c=session(director)
+    assert c.post(ROOT+"rent/1/prepare/",{"due_id":due.pk,"request_key":key()},format="json").status_code==404
+    assert op(c,org,lease,"rent",10000,due_id=due.pk).status_code==201
+    assert Operation.objects.count()==1 and PaymentIntent.objects.count()==0
+
+def test_sandbox_checkout_retry_and_confirmation(setup,settings,monkeypatch):
+    user,org,other,_,_=setup
+    settings.DEBUG=True
+    settings.SASPAY_SANDBOX_ENABLED=True
+    settings.SASPAY_API_KEY="sk_test_example"
+    plan=Plan.objects.create(name="Sandbox",monthly_xof=12000,published=True)
+    c=session(user)
+    payload={"plan_id":plan.pk,"billing":"monthly","request_key":key()}
+    path=ROOT+f"subscriptions/{org.pk}/prepare/"
+    d=c.post(path,payload,format="json").json()
+    assert d["checkout_enabled"] is True
+    url=ROOT+f"intents/{d['id']}/sandbox/"
+    calls=[]
+    token=str(uuid.uuid4())
+    def create(intent):
+        calls.append(intent.pk)
+        return token,"https://pay.saspay.me/checkout/test"
+    monkeypatch.setattr(saspay,"create_invoice",create)
+    assert session(other).post(url+"start/",{},format="json").status_code==404
+    assert c.post(url+"start/",{},format="json").json()["state"]=="pending"
+    assert c.post(url+"start/",{},format="json").json()["state"]=="pending"
+    assert len(calls)==1
+    PaymentIntent.objects.filter(pk=d["id"]).update(expires_at=timezone.now()-timedelta(seconds=1))
+    assert c.post(path,{**payload,"request_key":key()},format="json").status_code==400
+    monkeypatch.setattr(saspay,"confirm_invoice",lambda token,intent:"completed")
+    confirmed=c.post(url+"refresh/",{},format="json").json()
+    assert confirmed["state"]=="completed" and confirmed["accounting_applied"] is False
+    assert Subscription.objects.count()==0 and Entry.objects.count()==0
+    monkeypatch.setattr(saspay,"confirm_invoice",lambda token,intent:"pending")
+    assert c.post(url+"refresh/",{},format="json").json()["state"]=="completed"
+
+def test_sandbox_disabled_and_uncertain_creation(setup,settings,monkeypatch):
+    user,org,_,_,_=setup
+    plan=Plan.objects.create(name="Uncertain",monthly_xof=10000,published=True)
+    c=session(user)
+    d=c.post(ROOT+f"subscriptions/{org.pk}/prepare/",{"plan_id":plan.pk,"billing":"monthly","request_key":key()},format="json").json()
+    path=ROOT+f"intents/{d['id']}/sandbox/start/"
+    settings.SASPAY_SANDBOX_ENABLED=False
+    assert c.post(path,{},format="json").status_code==503
+    assert SandboxCheckout.objects.count()==0
+    settings.DEBUG=True
+    settings.SASPAY_SANDBOX_ENABLED=True
+    settings.SASPAY_API_KEY="sk_test_example"
+    def fail(intent):
+        raise saspay.ProviderUnavailable()
+    monkeypatch.setattr(saspay,"create_invoice",fail)
+    assert c.post(path,{},format="json").status_code==503
+    assert c.post(path,{},format="json").json()["state"]=="unknown"
+    assert SandboxCheckout.objects.count()==1
+
+def test_provider_rejects_mismatched_amount(setup):
+    user,org,_,_,_=setup
+    plan=Plan.objects.create(name="Amount check",monthly_xof=10000,published=True)
+    d=session(user).post(ROOT+f"subscriptions/{org.pk}/prepare/",{"plan_id":plan.pk,"billing":"monthly","request_key":key()},format="json").json()
+    intent=PaymentIntent.objects.get(pk=d["id"])
+    data={"id":str(uuid.uuid4()),"currency":"XOF","amount":"1.00","metadata":{"intent_id":str(intent.pk)}}
+    with pytest.raises(saspay.ProviderUnavailable):
+        saspay.validate(data,intent)
+    data["amount"]="10000.00"
+    assert saspay.validate(data,intent)==data["id"]
