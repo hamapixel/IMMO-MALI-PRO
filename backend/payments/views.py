@@ -5,10 +5,11 @@ from rest_framework.exceptions import ValidationError, NotFound
 from django.utils import timezone
 from .services import prepare_subscription
 from .models import PaymentIntent
+from . import saspay
 
 def data(intent):
     state = "expired" if intent.state=="draft" and intent.expires_at<=timezone.now() else intent.state
-    return {"id":str(intent.pk),"purpose":intent.purpose,"beneficiary":intent.beneficiary,"amount_xof":intent.amount_xof,"currency":intent.currency,"state":state,"expires_at":intent.expires_at,"checkout_enabled":False}
+    return {"id":str(intent.pk),"purpose":intent.purpose,"beneficiary":intent.beneficiary,"amount_xof":intent.amount_xof,"currency":intent.currency,"state":state,"expires_at":intent.expires_at,"checkout_enabled":intent.purpose=="subscription" and saspay.enabled()}
 
 def positive_id(value):
     if type(value) is not int or not 0<value<2**63:
@@ -24,7 +25,7 @@ def subscription(request,org_id):
 @never_cache
 @api_view(["GET"])
 def detail(request,intent_id):
-    intent=PaymentIntent.objects.filter(pk=intent_id,payer=request.user,organization__active=True).first()
+    intent=PaymentIntent.objects.filter(pk=intent_id,payer=request.user,organization__active=True,organization__founder=request.user,purpose="subscription",beneficiary="platform").first()
     if not intent:
         raise NotFound()
     return Response(data(intent))
