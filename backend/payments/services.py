@@ -1,13 +1,11 @@
 from datetime import timedelta
 from uuid import UUID
 from django.db import transaction, IntegrityError
-from django.db.models import Sum
 from django.utils import timezone
-from rest_framework.exceptions import ValidationError, PermissionDenied, NotFound
+from rest_framework.exceptions import ValidationError, NotFound
 from organizations.models import Organization
 from organizations.services import audit
 from platformops.models import Plan
-from platformops.entitlements import allowed_permissions
 from .models import PaymentIntent
 
 def request_key(raw):
@@ -17,19 +15,21 @@ def request_key(raw):
         raise ValidationError("Clé de requête UUID obligatoire.")
 
 def prepare_locked(org, payer, purpose, target, amount, key):
+    if purpose!="subscription":
+        raise ValidationError("Seuls les abonnements sont payables en ligne.")
     now = timezone.now()
     old = PaymentIntent.objects.filter(payer=payer,request_key=key).first()
     if old:
         if (old.organization_id,old.purpose,old.target)!=(org.pk,purpose,target):
             raise ValidationError("Cette clé a déjà été utilisée pour une autre demande.")
-        if old.state=="draft" and old.expires_at<=now:
+        if old.state=="draft" and old.expires_at<=now and not hasattr(old,"sandbox_checkout"):
             old.state="expired"
             old.save(update_fields=["state"])
         return old
     if amount<=0:
         raise ValidationError("Aucun montant à régler.")
     scope=PaymentIntent.objects.filter(organization=org,purpose=purpose,target=target,state="draft")
-    scope.filter(expires_at__lte=now).update(state="expired")
+    scope.filter(expires_at__lte=now,sandbox_checkout__isnull=True).update(state="expired")
     if scope.exists():
         raise ValidationError("Une intention est déjà préparée pour cette échéance.")
     try:
