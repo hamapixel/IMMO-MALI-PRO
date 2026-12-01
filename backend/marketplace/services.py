@@ -28,9 +28,9 @@ def eligible(qs=None):
 
 def publication_checks(o,has_photos=None):
     checks=requirements()
-    annotations={code:Case(When(condition,then=Value(True)),default=Value(False),output_field=BooleanField()) for code,_,_,condition in checks}
+    annotations={"check_"+code:Case(When(condition,then=Value(True)),default=Value(False),output_field=BooleanField()) for code,_,_,condition in checks}
     values=Listing.objects.filter(pk=o.pk).annotate(**annotations).values(*annotations).first() or {}
-    result=[{"code":code,"label":label,"ok":bool(values.get(code)),"help":help_text} for code,label,help_text,_ in checks]
+    result=[{"code":code,"label":label,"ok":bool(values.get("check_"+code)),"help":help_text} for code,label,help_text,_ in checks]
     result.append({"code":"photos","label":"Au moins une photo réelle","ok":o.photos.exists() if has_photos is None else has_photos,"help":"Ajoutez au moins une photo du bien dans Gérer les photos."})
     return result
 
