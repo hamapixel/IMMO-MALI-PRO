@@ -1,4 +1,7 @@
+import hashlib
 from datetime import timedelta
+from django.http import HttpResponse
+from accounts.security import rate_allowed
 from django.db import transaction,IntegrityError
 from django.db.models import Q,Count
 from django.utils import timezone
@@ -16,7 +19,7 @@ from clients.services import ensure_capacity
 from cashbook.models import ManualOperation
 from cashbook.exports import excel_table
 from payouts.exports import html_response
-from .models import WorkItem,Provider,ExpenseLink
+from .models import WorkItem,Provider,ExpenseLink,Evidence
 
 PERMS={"task":"task.manage","prospect":"prospect.manage","visit":"visit.manage","maintenance":"maintenance.manage"}
 STATES={"task":{"open":"À faire","in_progress":"En cours","done":"Terminée","cancelled":"Annulée"},"prospect":{"open":"Nouveau","contacted":"Contacté","qualified":"Qualifié","converted":"Converti","lost":"Perdu"},"visit":{"open":"Programmée","done":"Effectuée","cancelled":"Annulée"},"maintenance":{"open":"Signalée","in_progress":"En intervention","resolved":"À contrôler","done":"Clôturée","cancelled":"Annulée"}}
@@ -343,3 +346,49 @@ def report(request,org_id,kind):
     audit(org,request.user,"operations.exported",org.pk,{"kind":kind})
     if request.query_params.get("export")=="xlsx": return excel_table([[org.name+" — Activités"],headers]+rows,"activites.xlsx")
     return html_response(org.name+" — Activités",str(len(rows))+" dossier(s)",headers,rows,"Coûts issus uniquement des dépenses validées rattachées.","landscape")
+
+def evidence_data(e): return {"id":e.pk,"label":e.label,"mime":e.mime,"size":e.size,"created_at":e.created_at}
+@never_cache
+@api_view(["GET","POST"])
+def evidence(request,org_id,pk):
+    org,m=access(request,org_id,"maintenance");o=find(org,m,"maintenance",pk)
+    if request.method=="GET":
+        return Response([evidence_data(e) for e in o.evidence.defer("data").order_by("pk")])
+    if not rate_allowed(request,"maintenance-evidence",str(request.user.pk),limit=40,window=3600): return Response({"detail":"Trop de tentatives."},status=429)
+    f=request.FILES.get("file");label=request.data.get("label")
+    limit=2*1024*1024
+    if not f or not 5<=f.size<=limit or not isinstance(label,str) or not 1<=len(label.strip())<=100: raise ValidationError("Fichier de 2 Mio maximum et libellé obligatoire.")
+    raw=f.read(limit+1)
+    mime="image/png" if raw.startswith(b"\x89PNG\r\n\x1a\n") and raw.endswith(b"IEND\xaeB\x60\x82") else "image/jpeg" if raw.startswith(b"\xff\xd8\xff") and raw.endswith(b"\xff\xd9") else "application/pdf" if raw.startswith(b"%PDF-") else None
+    if not mime or len(raw)>limit: raise ValidationError("Formats JPEG, PNG et PDF uniquement.")
+    digest=hashlib.sha256(raw).hexdigest()
+    with transaction.atomic():
+        org,m=access(request,org_id,"maintenance",True);o=find(org,m,"maintenance",pk)
+        if o.state in FINAL: raise ValidationError("Dossier clôturé.")
+        ensure_capacity(org,"max_documents")
+        if o.evidence.count()>=6 or o.evidence.filter(sha256=digest).exists(): raise ValidationError("Document déjà présent ou limite de six fichiers atteinte.")
+        e=Evidence.objects.create(work=o,label=label.strip(),data=raw,mime=mime,size=len(raw),sha256=digest,actor=request.user)
+        audit(org,request.user,"operations.evidence_added",o.pk,{"evidence":e.pk})
+    return Response(evidence_data(e),status=201)
+
+@never_cache
+@api_view(["GET"])
+def evidence_file(request,org_id,pk,evidence_id):
+    org,m=access(request,org_id,"maintenance");o=find(org,m,"maintenance",pk)
+    e=o.evidence.filter(pk=evidence_id).first()
+    if not e: raise NotFound()
+    extension={"image/jpeg":"jpg","image/png":"png","application/pdf":"pdf"}[e.mime]
+    r=HttpResponse(bytes(e.data),content_type=e.mime)
+    r["Content-Disposition"]=f'attachment; filename="justificatif-{e.pk}.{extension}"'
+    r["X-Content-Type-Options"]="nosniff";r["Content-Security-Policy"]="sandbox; default-src 'none'"
+    audit(org,request.user,"operations.evidence_downloaded",o.pk,{"evidence":e.pk})
+    return r
+
+@never_cache
+@api_view(["GET"])
+def performance(request,org_id,kind):
+    org,m=access(request,org_id,kind)
+    if not founder(org,m): raise PermissionDenied()
+    qs=filtered(request,org,m,kind)
+    rows=qs.values("assignee_id","assignee__user__display_name","assignee__user__username").annotate(total=Count("id"),done=Count("id",filter=Q(state__in=["done","converted"])),overdue=Count("id",filter=~Q(state__in=FINAL)&Q(due_at__lt=timezone.now()))).order_by("-total","assignee_id")
+    return page(request,rows,lambda a:{"id":a["assignee_id"],"name":a["assignee__user__display_name"] or a["assignee__user__username"] or "Non affecté","total":a["total"],"done":a["done"],"overdue":a["overdue"]})

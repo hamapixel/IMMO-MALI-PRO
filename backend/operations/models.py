@@ -49,3 +49,15 @@ class ExpenseLink(models.Model):
     expense = models.OneToOneField("cashbook.ManualOperation",on_delete=models.PROTECT,related_name="maintenance_link")
     actor = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT,related_name="maintenance_expenses_linked")
     created_at = models.DateTimeField(auto_now_add=True)
+
+class Evidence(models.Model):
+    work = models.ForeignKey("WorkItem",on_delete=models.PROTECT,related_name="evidence")
+    label = models.CharField(max_length=100)
+    data = models.BinaryField(editable=False)
+    mime = models.CharField(max_length=20)
+    size = models.PositiveIntegerField()
+    sha256 = models.CharField(max_length=64,editable=False)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT,related_name="maintenance_evidence_added")
+    created_at = models.DateTimeField(auto_now_add=True)
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["work","sha256"],name="ops_evidence_unique")]
