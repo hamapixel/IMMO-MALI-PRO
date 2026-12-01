@@ -70,12 +70,13 @@ it('loads populated property, sales and property again through the real lazy wor
  vi.mocked(propertyGet).mockImplementation(async path=>path.endsWith('context/')?{branches:[b],owner:true}:{items:[p],count:1,page:1,pages:1});
  vi.mocked(saleGet).mockImplementation(async path=>path.includes('overview/')?{count:0,contracted:0,paid:0,remaining:0,late:0,commission:0,seller_remaining:0,remitted:0,branches:[b]}:{items:[],count:0,page:1,pages:1});
  renderSpace();
- fireEvent.click(await screen.findByRole('button',{name:'Patrimoine immobilier'}));
- await screen.findByText('Villa existante');
+ // Cold Vite transforms and lazy imports may take longer than the default 1s query timeout.
+ fireEvent.click(await screen.findByRole('button',{name:'Patrimoine immobilier'}, {timeout:6000}));
+ await screen.findByText('Villa existante',{}, {timeout:6000});
  fireEvent.click(screen.getByRole('button',{name:'Ventes immobilières'}));
- await screen.findByText('Aucune vente enregistrée.');
+ await screen.findByText('Aucune vente enregistrée.',{}, {timeout:6000});
  fireEvent.click(screen.getByRole('button',{name:'Patrimoine immobilier'}));
- await screen.findByText('Villa existante');
+ await screen.findByText('Villa existante',{}, {timeout:6000});
  expect(screen.queryByText('Cet écran n’a pas pu s’afficher')).toBeNull();
  expect(document.querySelector('.app-loader-mark')).toBeNull();
-},15000);
+},25000);
