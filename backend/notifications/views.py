@@ -7,12 +7,15 @@ from rest_framework.response import Response
 from rest_framework.exceptions import NotFound
 from .models import Notification
 
-def inbox(request):
+def authorized(user):
     # Recheck current access on every request, including old notifications.
-    return Notification.objects.filter(recipient=request.user,organization__active=True).filter(
-        Q(grant__isnull=True,organization__founder=request.user)|
-        Q(grant__state="active",grant__user=request.user,grant__client__active=True,grant__client__organization_id=models_org())
-    ).filter(Q(grant__isnull=True)|Q(category="account")|Q(category="payment",event_key__startswith="sale-reminder:",grant__client__is_buyer=True)|Q(category="payment",grant__client__is_tenant=True))
+    return Notification.objects.filter(recipient=user,organization__active=True).filter(
+        Q(grant__isnull=True,organization__founder=user)|
+        Q(grant__state="active",grant__user=user,grant__client__active=True,grant__client__organization_id=models_org())
+    ).filter(Q(grant__isnull=True)|Q(category="account",event_key__startswith="portal:")|Q(category="account",event_key__startswith="lease-reminder:",grant__client__is_tenant=True)|Q(category="payment",event_key__startswith="sale-reminder:",grant__client__is_buyer=True)|(Q(category="payment",grant__client__is_tenant=True)&~Q(event_key__startswith="sale-reminder:")))
+def inbox(request):
+    return authorized(request.user)
+
 def models_org():
     from django.db.models import F
     return F("organization_id")
