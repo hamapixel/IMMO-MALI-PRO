@@ -126,3 +126,32 @@ def test_cross_branch_and_report(setup):
     html=c.get(base(org)+"task/report/");assert html.status_code==200 and b"&lt;script&gt;" in html.content and b"<script>" not in html.content
     excel=c.get(base(org)+"task/report/?export=xlsx");assert excel.status_code==200
     with ZipFile(BytesIO(excel.content)) as z: assert b"<f>" not in z.read("xl/worksheets/sheet1.xml")
+
+def test_evidence_private_and_quota(setup):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    user,org,other,outside,p=setup;c=session(user);b=p.branch
+    pk=create(c,org,"maintenance",b,property_id=p.pk).json()["id"]
+    path=base(org)+f"maintenance/{pk}/evidence/"
+    def upload(content):
+        return c.post(path,{"label":"Devis","file":SimpleUploadedFile("devis.pdf",content,content_type="application/pdf")},format="multipart")
+    set_plan(org,max_documents=1)
+    assert upload(b"invalid").status_code==400
+    r=upload(b"%PDF-1.4\nTest");assert r.status_code==201,r.json()
+    assert upload(b"%PDF-1.4\nOther").status_code==400
+    url=path+str(r.json()["id"])+"/"
+    assert c.get(url).status_code==200
+    assert c.get(url)["Content-Disposition"].startswith("attachment")
+    assert session(other).get(url).status_code==404
+    assert c.get(path).json()[0]["label"]=="Devis"
+
+def test_performance_is_director_only(setup):
+    user,org,other,outside,p=setup;c=session(user);b=p.branch
+    e,m,r=agent(org,b,p)
+    pk=create(c,org,"task",b,assignee_id=m.pk).json()["id"]
+    assert move(c,org,"task",pk,"done").status_code==200
+    assert create(c,org,"task",b,assignee_id=m.pk,due_at=(timezone.now()-timedelta(days=1)).isoformat()).status_code==201
+    response=c.get(base(org)+"task/performance/")
+    assert response.status_code==200,response.json()
+    row=response.json()["items"][0]
+    assert row["id"]==m.pk and row["total"]==2 and row["done"]==1 and row["overdue"]==1
+    assert session(e).get(base(org)+"task/performance/").status_code==403
