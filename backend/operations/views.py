@@ -136,13 +136,14 @@ def apply(org,m,kind,o,d):
     if kind!="prospect" and any(d[k] for k in ("contact_first_name","contact_last_name","phone","email","interest","budget_xof")): raise ValidationError("Coordonnées réservées aux prospects.")
     if kind!="maintenance" and d["estimate_xof"]: raise ValidationError("Estimation réservée à la maintenance.")
     if kind=="maintenance" and not p: raise ValidationError("Bien obligatoire pour une intervention.")
+    if kind=="maintenance" and (p.status=="sold" or u and u.status=="sold"): raise ValidationError("Bien vendu : intervention non autorisée.")
     if kind=="visit":
         if not p or not pr or not a or not d["due_at"] or d["due_at"]<=timezone.now(): raise ValidationError("Bien, prospect, agent et rendez-vous futur obligatoires.")
         if p.status in ("sold","sale_locked","inactive","maintenance") or u and u.status in ("sold","sale_locked","inactive","maintenance"): raise ValidationError("Bien indisponible pour une visite.")
         overlap=WorkItem.objects.filter(organization=org,kind="visit",state="open",due_at__gt=d["due_at"]-timedelta(hours=1),due_at__lt=d["due_at"]+timedelta(hours=1)).exclude(pk=o.pk)
         if overlap.filter(Q(assignee=a)|Q(property=p)).exists(): raise ValidationError("Créneau déjà occupé (durée indicative : une heure).")
     if o.pk and o.expenses.exists() and (o.branch_id!=b.pk or o.property_id!=d["property_id"] or o.unit_id!=d["unit_id"]): raise ValidationError("Dossier protégé par ses dépenses.")
-    if o.pk and kind=="prospect" and o.visits.exists() and (o.branch_id!=b.pk or o.assignee_id!=(a.pk if a else None)): raise ValidationError("Terminez les visites avant de modifier l’affectation du prospect.")
+    if o.pk and kind=="prospect" and o.visits.filter(state="open").exists() and (o.branch_id!=b.pk or o.assignee_id!=(a.pk if a else None)): raise ValidationError("Terminez les visites avant de modifier l’affectation du prospect.")
     o.branch=b;o.property=p;o.unit=u;o.assignee=a;o.provider=v;o.prospect=pr
     for k in ("title","description","contact_first_name","contact_last_name","phone","email","interest","budget_xof","estimate_xof","priority","due_at"): setattr(o,k,d[k])
 
@@ -208,6 +209,8 @@ def convert(request,org_id,pk):
             c=Client.objects.filter(organization=org,pk=d["client_id"],active=True,**{"is_"+role:True}).first()
             if not c: raise ValidationError("Sélectionnez une fiche active portant déjà cette relation.")
         else:
+            matches=Client.objects.filter(organization=org,kind="person",first_name__iexact=o.contact_first_name,last_name__iexact=o.contact_last_name)
+            if o.phone and matches.filter(phone=o.phone).exists() or o.email and matches.filter(email__iexact=o.email).exists(): raise ValidationError("Une fiche de même nom et contact existe déjà. Vérifiez le registre avant de poursuivre.")
             ensure_capacity(org,"max_clients")
             c=Client.objects.create(organization=org,first_name=o.contact_first_name,last_name=o.contact_last_name,phone=o.phone,email=o.email,**{"is_"+role:True})
             audit(org,request.user,"client.created",c.pk,{"role":role,"prospect":o.pk})
