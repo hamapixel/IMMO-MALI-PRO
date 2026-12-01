@@ -42,3 +42,16 @@ describe('P06 property inventory',()=>{
   expect(screen.queryByRole('button',{name:'Nouveau bien'})).toBeNull();
  });
 });
+
+it('displays populated legacy and sale-protected properties and their details',async()=>{
+ const house={id:11,reference:'old-ref',name:'Villa existante',kind:'villa',status:'available',rent_xof:35000,sale_xof:2500000,area_m2:300,description:'',branch,region:'Bamako',city:'Bamako',commune:'',district:'',landmark:'',latitude:null,longitude:null,container:false,unit_count:0,photos:[]};
+ const sold={...house,id:12,reference:'sold-ref',name:'Maison vendue',status:'sold',photos:[5]};
+ vi.mocked(propertyGet).mockImplementation(async(path)=>path.endsWith('context/')?{branches:[branch],owner:true}:path==='org/12/'?sold:path.includes('/units/')?{items:[],count:0,page:1,pages:1}:{items:[house,sold],count:2,page:1,pages:1});
+ render(<PropertyPanel org={org} tab="properties"/>);
+ await screen.findByText('Villa existante');expect(screen.getByText('Maison vendue')).toBeTruthy();
+ expect(screen.getByRole('img',{name:'Maison vendue'})).toBeTruthy();
+ fireEvent.click(screen.getAllByRole('button',{name:'Détails'})[1]);
+ await screen.findByText('Référence : sold-ref');
+ expect(screen.queryByRole('button',{name:'Modifier'})).toBeNull();
+ expect(screen.queryByRole('alert')).toBeNull();
+});
