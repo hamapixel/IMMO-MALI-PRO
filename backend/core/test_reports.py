@@ -21,6 +21,16 @@ def test_report_financial_corrections_and_exports(setup):
     data = response.json()
     assert data["count"] == 2
     assert data["metrics"][2]["value"] == 0
+    assert data["totals"] == data["metrics"]
+    assert sum(g["values"][0]["value"] for g in data["chart"]["groups"]) == 17500
+    assert sum(g["values"][1]["value"] for g in data["chart"]["groups"]) == 17500
+    pdf = c.get(url(org, "finance")+"?export=pdf&paper=portrait")
+    assert pdf.status_code == 200
+    assert pdf["Content-Type"] == "application/pdf"
+    assert pdf.content.startswith(b"%PDF-1.4")
+    assert b"/MediaBox [0 0 595 842]" in pdf.content
+    assert pdf.content.rstrip().endswith(b"%%EOF")
+    assert session(other).get(url(org, "finance")+"?export=pdf").status_code == 404
     excel = c.get(url(org, "finance")+"?export=xlsx")
     assert excel.status_code == 200
     with ZipFile(BytesIO(excel.content)) as z:
