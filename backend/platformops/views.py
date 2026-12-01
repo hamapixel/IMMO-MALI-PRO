@@ -428,7 +428,7 @@ def assign_subscription(request,org_id):
             raise ValidationError({"detail":"La formule ne couvre pas les rôles existants."})
         from clients.services import usage
         counts = usage(org)
-        for key in ("max_agencies","max_properties","max_clients","max_contracts","max_documents","max_leases","max_templates"):
+        for key in ("max_agencies","max_properties","max_clients","max_contracts","max_documents","max_leases","max_templates","max_parcels","max_lots"):
             limit = getattr(p,key)
             if limit is not None and counts[key] > limit:
                 raise ValidationError({"detail":"La formule ne couvre pas les capacités métier déjà utilisées."})

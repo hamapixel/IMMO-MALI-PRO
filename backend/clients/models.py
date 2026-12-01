@@ -17,12 +17,14 @@ class Client(models.Model):
     identity_number = models.CharField(max_length=100, blank=True)
     is_landlord = models.BooleanField(default=False)
     is_tenant = models.BooleanField(default=False)
+    is_buyer = models.BooleanField(default=False)
+    is_seller = models.BooleanField(default=False)
     active = models.BooleanField(default=True)
     notes = models.TextField(blank=True)
     members = models.ManyToManyField('organizations.Membership', blank=True, related_name='assigned_clients')
     created_at = models.DateTimeField(auto_now_add=True)
     class Meta:
-        constraints = [models.CheckConstraint(condition=models.Q(is_landlord=True)|models.Q(is_tenant=True),name="client_has_role")]
+        constraints = [models.CheckConstraint(condition=models.Q(is_landlord=True)|models.Q(is_tenant=True)|models.Q(is_buyer=True)|models.Q(is_seller=True),name="client_has_role")]
 
 class Ownership(models.Model):
     client = models.ForeignKey("Client", on_delete=models.PROTECT, related_name="ownerships")

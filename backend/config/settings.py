@@ -12,7 +12,7 @@ ALLOWED_HOSTS = ["localhost", "127.0.0.1", "backend"] if DEBUG else [
 ]
 INSTALLED_APPS = [
     "django.contrib.auth", "django.contrib.contenttypes",
-    "django.contrib.sessions", "rest_framework", "accounts", "core", "organizations", "platformops", "properties", "clients", "leases", "rentals", "cashbook", "payouts",
+    "django.contrib.sessions", "rest_framework", "accounts", "core", "organizations", "platformops", "properties", "clients", "leases", "rentals", "cashbook", "payouts", "land",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
