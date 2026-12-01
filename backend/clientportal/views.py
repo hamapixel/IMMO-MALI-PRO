@@ -120,6 +120,7 @@ def grants(request):
 @never_cache
 @api_view(["GET"])
 def links(request):
+    if request.user.is_superuser or request.user.is_staff: raise PermissionDenied()
     qs=grants(request).filter(Q(state="active")|Q(state="pending",expires_at__gt=timezone.now())).order_by("client__organization__name","pk")
     def serialize(g):
         active=g.state=="active"
@@ -127,7 +128,7 @@ def links(request):
     return page(request,qs,serialize)
 
 def get_grant(request,grant_id,role):
-    if role not in ROLES: raise NotFound()
+    if role not in ROLES or request.user.is_superuser or request.user.is_staff: raise NotFound()
     g=grants(request).filter(pk=grant_id,state="active").first()
     if not g: raise NotFound()
     if role not in roles(g.client): raise NotFound()
@@ -165,7 +166,7 @@ def docs_path(g,role,kind,pk): return f"{g.pk}/{role}/documents/{kind}/{pk}/"
 @transaction.atomic
 def overview(request,grant_id,role):
     g=lock_grant(request,grant_id,role);c=g.client;perms=allowed_permissions(c.organization)
-    out={"role":role,"role_label":LABELS[role],"client":name(c),"organization":c.organization.name,"headline":"Mes dossiers","value":str(0),"hint":"", "metrics":[],"recent":[],"maintenance":"maintenance.manage" in perms and role=="tenant"}
+    out={"role":role,"role_label":LABELS[role],"client":name(c),"organization":c.organization.name,"headline":"Mes dossiers","value":str(0),"hint":"", "metrics":[],"recent":[],"maintenance":"maintenance.manage" in perms and role=="tenant","finance":"cash.view" in perms}
     if role=="tenant":
         dues=due_q(c);unpaid=dues.filter(paid_total__lt=models_f("amount"))
         next_due=unpaid.filter(due_on__gte=timezone.localdate()).order_by("due_on","pk").first()
@@ -215,7 +216,7 @@ def sale_op_card(g,o,role):
 def records(request,grant_id,role,section):
     g=lock_grant(request,grant_id,role);c=g.client;perms=allowed_permissions(c.organization)
     if role=="tenant":
-        if section=="leases": return page(request,lease_q(c).select_related("property","unit").order_by("-starts_on","pk"),lambda l:lease_card(g,l))
+        if section in ("leases","contracts"): return page(request,lease_q(c).select_related("property","unit").order_by("-starts_on","pk"),lambda l:lease_card(g,l))
         if section=="dues":
             qs=due_q(c).select_related("lease__property","lease__unit").order_by("-due_on","-pk")
             return page(request,qs,lambda d:card(d,lease_name(d.lease)+" · "+d.period.strftime("%m/%Y"),"Réglée" if d.paid_total>=d.amount else "En retard" if d.due_on<timezone.localdate() else "À régler",[metric("Échéance",date_text(d.due_on)),metric("Loyer",amount(d.amount)),metric("Réglé",amount(d.paid_total)),metric("Reste",amount(d.amount-d.paid_total))]))
@@ -231,6 +232,9 @@ def records(request,grant_id,role,section):
             qs=Mandate.objects.filter(organization=c.organization,ownership__client=c,status__in=["active","ended"]).select_related("ownership__property")
             return page(request,qs.order_by("-starts_on","pk"),lambda m:card(m,m.ownership.property.name,m.get_status_display(),[metric("Début",date_text(m.starts_on)),metric("Fin",date_text(m.ends_on)),metric("Commission",str(m.commission_value)+(" %" if m.commission_kind=="percent" else " FCFA/mois")),metric("Conditions",m.terms or "—")],docs_path(g,role,"mandate",m.pk)))
         if "cash.view" in perms:
+            if section=="statements":
+                qs=owner_branches(c)
+                return page(request,qs.order_by("name","pk"),lambda b:card(b,b.name,"Relevé bailleur",[metric("Solde",amount(owner_balance(b,c)["balance"]))],docs_path(g,role,"statement",b.pk)))
             if section=="income":
                 qs=Share.objects.filter(landlord=c,branch__organization=c.organization).select_related("operation__lease__property")
                 return page(request,qs.order_by("-event_at","-pk"),lambda s:card(s,s.operation.lease.property.name,"Correction" if s.leg==2 else "Loyer encaissé",[metric("Date",date_text(timezone.localtime(s.event_at))),metric("Brut",amount(s.gross)),metric("Commission",amount(s.commission)),metric("Net",amount(s.gross-s.commission))]))
@@ -269,6 +273,9 @@ def documents(request,grant_id,role,kind,pk):
         o=find(receipt_q(c).select_related("lease__property","lease__unit","due"),pk)
         rows=[["Référence",str(o.reference)],["Locataire",name(c)],["Bien",lease_name(o.lease)],["Nature",o.get_kind_display()],["Date",date_text(timezone.localtime(o.created_at))],["Période",date_text(o.due.period) if o.due_id else "—"],["Montant",amount(o.amount)],["Mode",o.get_method_display()],["Référence externe",o.external_reference or "—"]]
         r=html_response(org.name+" — Justificatif client","ANNULÉ — correction enregistrée" if o.voided_at else "Opération enregistrée",["Information","Valeur"],rows,"Justificatif issu du registre des encaissements.","portrait")
+    elif role=="landlord" and kind=="statement" and "cash.view" in allowed_permissions(org):
+        b=find(owner_branches(c),pk);t=owner_balance(b,c)
+        r=html_response(org.name+" — Relevé bailleur",b.name,["Information","Valeur"],[["Bailleur",name(c)],["Loyers nets de corrections",amount(t["gross"])],["Commissions",amount(t["commission"])],["Dépenses imputées",amount(t["charges"])],["Reversements",amount(t["paid"])],["Solde",amount(t["balance"])]],"Situation à la date de consultation.","portrait")
     elif role=="landlord" and kind=="mandate":
         m=find(Mandate.objects.filter(organization=org,ownership__client=c,status__in=["active","ended"]),pk)
         r=html_response(org.name+" — Mandat de gestion",m.get_status_display(),["Information","Valeur"],[["Référence",str(m.reference)],["Bailleur",name(c)],["Bien",m.ownership.property.name],["Début",date_text(m.starts_on)],["Fin",date_text(m.ends_on)],["Commission",str(m.commission_value)+" "+("%" if m.commission_kind=="percent" else "FCFA/mois")],["Conditions",m.terms]],"Copie des conditions enregistrées.","portrait")
