@@ -99,3 +99,10 @@ SASPAY_API_KEY = os.getenv("SASPAY_API_KEY","")
 
 # P18E: hourly catch-up, deduplicated reminder stages in Bamako time.
 CELERY_BEAT_SCHEDULE["notification-reminders"] = {"task":"notifications.tasks.send_reminders","schedule":3600.0}
+
+# P18E Web Push is disabled until keys and transport are configured.
+WEB_PUSH_ENABLED = os.getenv("WEB_PUSH_ENABLED","0")=="1"
+WEB_PUSH_PUBLIC_KEY = os.getenv("WEB_PUSH_PUBLIC_KEY","")
+WEB_PUSH_PRIVATE_KEY = os.getenv("WEB_PUSH_PRIVATE_KEY","")
+WEB_PUSH_SUBJECT = os.getenv("WEB_PUSH_SUBJECT","")
+CELERY_BEAT_SCHEDULE["notification-push"]={"task":"notifications.tasks.dispatch_push","schedule":60.0}
