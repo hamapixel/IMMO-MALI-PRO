@@ -170,6 +170,8 @@ def operations(request,org_id,lease_id):
         from payouts.services import post_share
         post_share(o)
         audit(org,request.user,"rent.operation_created",o.pk,{"kind":kind,"amount":amount,"lease_id":l.pk})
+        from notifications.services import rent_notice
+        rent_notice(o)
     return Response(operation_data(o),status=201)
 
 def get_op(org,m,pk):
@@ -193,6 +195,8 @@ def reverse(request,org_id,operation_id):
         from payouts.services import reverse_share
         reverse_share(o)
         audit(org,request.user,"rent.operation_reversed",o.pk,{"reason":reason})
+        from notifications.services import rent_notice
+        rent_notice(o,reversed=True)
     return Response(operation_data(o))
 
 @never_cache
