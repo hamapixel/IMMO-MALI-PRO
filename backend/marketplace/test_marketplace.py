@@ -159,3 +159,27 @@ def test_module_dossier_and_mfa_revoke_public_access(setup,admin):
     assert APIClient().get(ROOT+"public/").json()["count"]==0
     assert Listing.objects.get(pk=x["id"]).state=="withdrawn"
     assert c.get(base(org)).status_code==403
+
+def test_publication_checks_explain_blockers_and_refresh(setup,admin):
+    user,org,other,outside,p=setup;c=session(user);p.rent_xof=150000;p.save()
+    r=create(c,org,p);assert r.status_code==201,r.json()
+    pk=r.json()["id"];path=base(org)+f"{pk}/"
+    checks={x["code"]:x for x in r.json()["publication_checks"]}
+    assert not checks["dossier"]["ok"] and not checks["photos"]["ok"]
+    assert checks["asset"]["ok"] and checks["price"]["ok"]
+    assert not r.json()["eligible"]
+    blocked=decide(c,org,pk,"submit")
+    assert blocked.status_code==400 and "dossier administratif" in str(blocked.json())
+    Dossier.objects.create(organization=org,status="approved")
+    assert upload(c,org,pk).status_code==201
+    fresh=c.get(path).json()
+    assert fresh["eligible"] and all(x["ok"] for x in fresh["publication_checks"])
+    assert decide(c,org,pk,"submit").status_code==200
+    assert c.get(ROOT+f"moderation/{pk}/").status_code==403
+    assert admin.get(ROOT+f"moderation/{pk}/").json()["eligible"]
+    assert moderate(admin,pk,"approve").status_code==200
+    assert "publication_checks" not in APIClient().get(ROOT+f"public/{fresh['reference']}/").json()
+    p.rent_xof=200000;p.save(update_fields=["rent_xof"])
+    fresh=c.get(path).json()
+    assert not {x["code"]:x["ok"] for x in fresh["publication_checks"]}["price"]
+    assert fresh["state"]=="withdrawn"

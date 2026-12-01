@@ -154,7 +154,7 @@ export default function Workspace({user,onLogout,onReauthenticate,busy,error,ini
    {org&&!admin&&tab==='payouts'&&<PayoutPanel key={org.id} org={org}/>}
    {org&&!admin&&tab==='land'&&<LandPanel key={org.id} org={org}/>}
    {org&&!admin&&tab==='sales'&&<SalePanel key={org.id} org={org}/>}
-   {org&&!admin&&tab==='listings'&&<ListingPanel key={org.id} org={org}/>}
+   {org&&!admin&&tab==='listings'&&<ListingPanel key={org.id} org={org} onDossier={org.is_owner?()=>switchTab('dossier'):undefined}/>}
    {admin&&tab==='moderation'&&<ListingPanel admin/>}
    {org&&!admin&&(tab==='tasks'||tab==='prospects'||tab==='visits'||tab==='maintenance')&&<OperationsPanel key={org.id+'-'+tab} org={org} kind={tab==='tasks'?'task':tab==='prospects'?'prospect':tab==='visits'?'visit':'maintenance'}/>}
    {tab==='sync'&&<section className="workspace-card"><h2>Connexion au serveur</h2><p className="workspace-muted">Dernier contact enregistré sur cet appareil : {lastContact?new Date(lastContact).toLocaleString('fr-FR'):'Non enregistré'}</p><p className="workspace-muted">Les données privées nécessitent une connexion au serveur. Les opérations financières ne sont pas renvoyées automatiquement après une interruption.</p><button type="button" className="workspace-button mt-3" disabled={syncBusy} onClick={()=>void verifyConnection()}>{syncBusy?'Vérification…':'Vérifier la connexion'}</button>{syncStatus&&<p role="status" className="workspace-muted mt-3">{syncStatus}</p>}</section>}

@@ -5,6 +5,7 @@ urlpatterns=[
  path("public/<uuid:reference>/",views.public_detail),
  path("public/<uuid:reference>/photos/<uuid:photo>/",views.public_photo),
  path("moderation/",views.moderation),
+ path("moderation/<int:pk>/",views.moderation_detail),
  path("moderation/<int:pk>/decision/",views.moderate),
  path("moderation/<int:pk>/photos/<uuid:photo>/",views.moderation_photo),
  path("<uuid:org_id>/choices/<str:kind>/",views.choices),

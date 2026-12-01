@@ -23,7 +23,7 @@ from land.models import Parcel
 from land.views import branches
 from clients.services import ensure_capacity
 from .models import Listing,ListingPhoto
-from .services import eligible,public_queryset
+from .services import eligible,public_queryset,publication_checks
 
 EDITABLE=("draft","rejected","withdrawn")
 MAX_IMAGE=8*1024*1024
@@ -80,7 +80,8 @@ def data(o,private=False):
     kind="parcel" if o.parcel_id else target.kind
     result={"reference":str(o.reference),"title":o.title,"description":o.description,"offer":o.offer,"kind":kind,"kind_label":KINDS[kind],"price_xof":o.price_xof,"deposit_xof":o.deposit_xof,"advance_xof":o.advance_xof,"fees_xof":o.fees_xof,"bedrooms":o.bedrooms,"bathrooms":o.bathrooms,"features":o.features,"landmark":o.landmark,"region":loc.region,"city":loc.city,"district":loc.district,"area_m2":target.area_m2,"organization":o.organization.name,"organization_kind":o.organization.kind,"phone":o.phone,"whatsapp":o.whatsapp,"photos":[str(p.reference) for p in o.photos.all()],"published_at":o.published_at}
     if private:
-        result.update(id=o.pk,state=o.state,reason=o.reason,property_id=o.property_id,unit_id=o.unit_id,parcel_id=o.parcel_id,asset=target.name,branch=o.branch.name,eligible=eligible(Listing.objects.filter(pk=o.pk)).exists())
+        checks=publication_checks(o,bool(result["photos"]))
+        result.update(id=o.pk,state=o.state,reason=o.reason,property_id=o.property_id,unit_id=o.unit_id,parcel_id=o.parcel_id,asset=target.name,branch=o.branch.name,eligible=all(c["ok"] for c in checks),publication_checks=checks)
     return result
 
 def filters(request,qs,private=False):
@@ -229,7 +230,9 @@ def transition(o,d):
     if not d["confirmed"]: raise ValidationError("Confirmation requise.")
     action=d["action"];state=o.state
     if action=="submit":
-        if state not in EDITABLE or not eligible(Listing.objects.filter(pk=o.pk)).exists() or not o.photos.exists(): raise ValidationError("Bien disponible, prix à jour, organisation vérifiée, abonnement autorisé et photo réelle requis.")
+        if state not in EDITABLE: raise ValidationError("Cette annonce ne peut pas être soumise dans son état actuel.")
+        missing=[c["help"] for c in publication_checks(o) if not c["ok"]]
+        if missing: raise ValidationError(" ".join(missing))
         o.state="pending";o.reason=""
     elif action=="withdraw":
         if state not in ("draft","pending","published","rejected"): raise ValidationError("Retrait non autorisé.")
@@ -239,7 +242,9 @@ def transition(o,d):
         if state not in EDITABLE or not d["reason"]: raise ValidationError("Retirez d’abord l’annonce et indiquez le motif.")
         o.state="archived";o.reason=d["reason"];o.photos.all().delete()
     elif action=="approve":
-        if state!="pending" or not eligible(Listing.objects.filter(pk=o.pk)).exists() or not o.photos.exists(): raise ValidationError("Annonce non éligible à la publication.")
+        if state!="pending": raise ValidationError("L’annonce doit être en attente de modération.")
+        missing=[c["help"] for c in publication_checks(o) if not c["ok"]]
+        if missing: raise ValidationError(" ".join(missing))
         o.state="published";o.reason="";o.published_at=timezone.now()
     elif action=="reject":
         if state not in ("pending","published") or not d["reason"]: raise ValidationError("Motif obligatoire et annonce à vérifier ou publiée.")
@@ -325,3 +330,9 @@ def moderate(request,pk):
 @permission_classes([PlatformAdmin])
 def moderation_photo(request,pk,photo):
     o=find(Listing.objects.all(),pk=pk);return image_response(find(o.photos.all(),reference=photo))
+
+@never_cache
+@api_view(["GET"])
+@permission_classes([PlatformAdmin])
+def moderation_detail(request,pk):
+    return Response(data(find(related(Listing.objects.all()),pk=pk),True))

@@ -54,3 +54,20 @@ it('requires an explicit moderator approval before publishing',async()=>{
  fireEvent.click(screen.getByRole('button',{name:'Confirmer'}));
  await waitFor(()=>expect(listingMutate).toHaveBeenCalledWith('moderation/5/decision/',expect.objectContaining({action:'approve',confirmed:true})));
 });
+
+it('explains a blocked submission and refreshes checks after administrative approval',async()=>{
+ const org:Organization={id:'org',name:'Agence',kind:'agency',is_owner:true,permissions:['listing.publish','listing.unpublish','property.view']};
+ const onDossier=vi.fn();
+ const blocked={...privateItem,state:'draft',eligible:false,publication_checks:[{code:'dossier',label:'Dossier administratif vérifié',ok:false,help:'Complétez le dossier administratif.'}]};
+ const fresh={...blocked,eligible:true,publication_checks:[{...blocked.publication_checks[0],ok:true}]};
+ vi.mocked(listingGet).mockImplementation(async path=>path==='org/5/'?fresh:page([blocked]));
+ render(<ListingPanel org={org} onDossier={onDossier}/>);
+ fireEvent.click(await screen.findByRole('button',{name:'Détails'}));
+ expect(screen.getByText('Complétez le dossier administratif.')).toBeTruthy();
+ expect(screen.getByRole('button',{name:'Soumettre pour modération'})).toHaveProperty('disabled',true);
+ fireEvent.click(screen.getByRole('button',{name:'Ouvrir le dossier administratif'}));
+ expect(onDossier).toHaveBeenCalledTimes(1);
+ fireEvent.click(screen.getByRole('button',{name:'Actualiser les conditions'}));
+ await waitFor(()=>expect(screen.getByRole('button',{name:'Soumettre pour modération'})).toHaveProperty('disabled',false));
+ expect(listingMutate).not.toHaveBeenCalled();
+});
