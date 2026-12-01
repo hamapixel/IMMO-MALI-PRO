@@ -13,6 +13,10 @@ x-backend: &backend
     REDIS_URL: redis://redis:6379/0
     SASPAY_SANDBOX_ENABLED: ${SASPAY_SANDBOX_ENABLED:-0}
     SASPAY_API_KEY: ${SASPAY_API_KEY:-}
+    WEB_PUSH_ENABLED: ${WEB_PUSH_ENABLED:-0}
+    WEB_PUSH_PUBLIC_KEY: ${WEB_PUSH_PUBLIC_KEY:-}
+    WEB_PUSH_PRIVATE_KEY: ${WEB_PUSH_PRIVATE_KEY:-}
+    WEB_PUSH_SUBJECT: ${WEB_PUSH_SUBJECT:-}
   volumes:
     - ./backend:/app
   depends_on:
