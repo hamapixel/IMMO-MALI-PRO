@@ -158,6 +158,8 @@ def add_role(request,org_id,role,client_id):
             if sum(bool(getattr(c,f)) for f,_,_ in ROLES.values())<=1: raise ValidationError("Conservez au moins une relation sur cette fiche.")
             if target=="landlord" and (c.ownerships.exists() or c.owner_shares.exists() or c.owner_payouts.exists() or c.owner_charges.exists()):
                 raise ValidationError("Relation bailleur protégée : cette fiche possède un bien rattaché, un mandat ou un historique financier.")
+            if target in ("tenant","buyer") and c.converted_prospects.filter(conversion_role=target).exists():
+                raise ValidationError("Relation protégée par un historique de prospection.")
             if target=="tenant" and c.leases.exists():
                 raise ValidationError("Relation locataire protégée : cette fiche possède un historique de baux.")
             if target=="buyer" and (c.land_reservations.exists() or c.purchases.exists()):

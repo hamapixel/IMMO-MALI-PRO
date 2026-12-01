@@ -215,6 +215,7 @@ def detail(request,org_id,property_id):
         if "branch_id" in d:
             branch_id=d.pop("branch_id")
             if branch_id!=p.branch_id:
+                if p.work_items.exclude(state__in=["done","cancelled","converted","lost"]).exists(): raise ValidationError("Terminez les activités ouvertes avant le transfert du bien.")
                 if not founder(org,m):
                     raise PermissionDenied("Seul le directeur peut transférer un bien.")
                 p.branch=branch_for(org,m,branch_id)

@@ -225,3 +225,5 @@ body{background:var(--canvas);color:var(--text)}.auth-panel,.workspace-card,.wor
 
 /* Property sales */
 .sale-page .cash-stat strong{overflow-wrap:anywhere}.sale-schedule{display:grid;gap:6px;max-height:420px;overflow:auto;scrollbar-width:none}.sale-schedule::-webkit-scrollbar{display:none}.sale-operation{display:grid;gap:8px;min-width:0}.sale-operation p{margin:0;overflow-wrap:anywhere}.sale-progress{height:7px;background:var(--line);border-radius:99px;overflow:hidden}.sale-progress span{display:block;height:100%;background:var(--accent);border-radius:99px}.sale-page fieldset{min-width:0;border:0;padding:0;margin:0}.sale-page .workspace-check{align-items:flex-start}.land-status.selling{color:var(--accent)}
+
+.ops-page fieldset{border:0;min-width:0;margin:0;padding:0}.ops-page .cash-stat strong{overflow-wrap:anywhere}.ops-page .land-card p{overflow-wrap:anywhere}.ops-page .land-metrics strong{font-size:13px}.ops-page .land-picked{overflow-wrap:anywhere}.ops-page .estate-section{min-width:0}
