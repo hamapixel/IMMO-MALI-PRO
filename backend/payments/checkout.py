@@ -2,7 +2,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError, NotFound
 from .models import PaymentIntent, SandboxCheckout
-from . import paydunya
+from . import saspay
 from organizations.services import audit
 from organizations.models import Organization
 
@@ -13,7 +13,7 @@ def owned(request,intent_id):
 
 def start(request,intent_id):
     intent=owned(request,intent_id)
-    if not paydunya.enabled(): raise paydunya.ProviderUnavailable()
+    if not saspay.enabled(): raise saspay.ProviderUnavailable()
     with transaction.atomic():
         Organization.objects.select_for_update().get(pk=intent.organization_id)
         intent=PaymentIntent.objects.select_for_update().get(pk=intent.pk)
@@ -24,7 +24,7 @@ def start(request,intent_id):
         checkout=SandboxCheckout.objects.create(intent=intent)
     # Never retry an ambiguous create automatically: the provider may have accepted it.
     try:
-        token,url=paydunya.create_invoice(intent)
+        token,url=saspay.create_invoice(intent)
         with transaction.atomic():
             checkout=SandboxCheckout.objects.select_for_update().get(pk=checkout.pk)
             checkout.token=token;checkout.checkout_url=url;checkout.state="pending"
@@ -32,13 +32,13 @@ def start(request,intent_id):
             audit(intent.organization,request.user,"payment.sandbox_created",intent.pk)
     except Exception:
         SandboxCheckout.objects.filter(pk=checkout.pk,state="creating").update(state="unknown")
-        raise paydunya.ProviderUnavailable("Création incertaine : rapprochement manuel nécessaire.") from None
+        raise saspay.ProviderUnavailable("Création incertaine : rapprochement manuel nécessaire.") from None
     return checkout
 
 def reconcile(checkout):
     if not checkout.token:
         raise ValidationError("Aucune référence prestataire disponible.")
-    status=paydunya.confirm_invoice(checkout.token,checkout.intent)
+    status=saspay.confirm_invoice(checkout.token,checkout.intent)
     with transaction.atomic():
         current=SandboxCheckout.objects.select_for_update().select_related("intent").get(pk=checkout.pk)
         # A verified terminal status cannot regress on delayed responses.
