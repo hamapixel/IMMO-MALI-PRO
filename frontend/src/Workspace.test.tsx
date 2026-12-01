@@ -32,7 +32,8 @@ describe('workspace P03',()=>{
   vi.mocked(getOrganizations).mockResolvedValue([]);
   vi.mocked(mutateOrg).mockResolvedValue({state:'reauthenticate'});
   const reauth=vi.fn();
-  render(<Workspace user={{...user,account_type:'client'}} onLogout={vi.fn()} onReauthenticate={reauth} busy={false} error=""/>);
+  render(<Workspace user={{...user,account_type:'client'}} initialNavigation={{orgId:'',tab:'join'}} onLogout={vi.fn()} onReauthenticate={reauth} busy={false} error=""/>);
+  // Enter the professional workspace directly for invitation tests.
   const field=await screen.findByLabelText('Code d’invitation');
   const token='a'.repeat(43);fireEvent.change(field,{target:{value:token}});
   fireEvent.click(screen.getByRole('button',{name:'Accepter l’invitation'}));

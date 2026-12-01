@@ -318,7 +318,11 @@ def logo(request,org_id,template_id):
 @never_cache
 @api_view(["GET"])
 def print_contract(request,org_id,lease_id):
-    org,m=access(request,org_id);l=find_lease(org,m,lease_id);s=l.snapshot or snapshot(l,org)
+    org,m=access(request,org_id);l=find_lease(org,m,lease_id)
+    return render_contract(request,org,l)
+
+def render_contract(request,org,l):
+    s=l.snapshot or snapshot(l,org)
     logo=s.get("logo","")
     image=format_html('<img class="logo" src="{}" alt="Logo">',logo) if logo.startswith(("data:image/png;base64,","data:image/jpeg;base64,")) else ""
     def amount(n): return f"{n:,}".replace(","," ")+" FCFA"

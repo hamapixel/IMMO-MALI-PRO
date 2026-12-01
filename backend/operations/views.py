@@ -145,6 +145,7 @@ def apply(org,m,kind,o,d):
         if p.status in ("sold","sale_locked","inactive","maintenance") or u and u.status in ("sold","sale_locked","inactive","maintenance"): raise ValidationError("Bien indisponible pour une visite.")
         overlap=WorkItem.objects.filter(organization=org,kind="visit",state="open",due_at__gt=d["due_at"]-timedelta(hours=1),due_at__lt=d["due_at"]+timedelta(hours=1)).exclude(pk=o.pk)
         if overlap.filter(Q(assignee=a)|Q(property=p)).exists(): raise ValidationError("Créneau déjà occupé (durée indicative : une heure).")
+    if o.pk and hasattr(o,'portal_request') and (o.branch_id!=b.pk or o.property_id!=d['property_id'] or o.unit_id!=d['unit_id']): raise ValidationError("Le logement d’un signalement locataire ne peut pas être modifié.")
     if o.pk and o.expenses.exists() and (o.branch_id!=b.pk or o.property_id!=d["property_id"] or o.unit_id!=d["unit_id"]): raise ValidationError("Dossier protégé par ses dépenses.")
     if o.pk and kind=="prospect" and o.visits.filter(state="open").exists() and (o.branch_id!=b.pk or o.assignee_id!=(a.pk if a else None)): raise ValidationError("Terminez les visites avant de modifier l’affectation du prospect.")
     o.branch=b;o.property=p;o.unit=u;o.assignee=a;o.provider=v;o.prospect=pr

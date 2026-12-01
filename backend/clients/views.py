@@ -136,6 +136,8 @@ def detail(request,org_id,role,client_id):
             raise PermissionDenied()
         for k,v in d.items(): setattr(c,k,v)
         validate_client(c);c.save()
+        if not c.active:
+            c.portal_grants.filter(state__in=['issued','pending','active']).update(state='revoked',revoked_at=timezone.now())
         audit(org,request.user,"client.updated",c.pk)
     return Response(data(c,founder(org,m)))
 
