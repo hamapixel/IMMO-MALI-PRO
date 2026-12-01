@@ -8,8 +8,6 @@ from organizations.models import Organization
 from organizations.services import audit
 from platformops.models import Plan
 from platformops.entitlements import allowed_permissions
-from clientportal.views import lock_grant
-from rentals.models import RentDue
 from .models import PaymentIntent
 
 def request_key(raw):
@@ -55,14 +53,3 @@ def prepare_subscription(request, org_id, plan_id, billing, key):
         raise ValidationError("Tarif indisponible.")
     return prepare_locked(org,request.user,"subscription",f"{plan.pk}:{billing}",amount,request_key(key))
 
-@transaction.atomic
-def prepare_rent(request,grant_id,due_id,key):
-    grant=lock_grant(request,grant_id,"tenant")
-    org=grant.client.organization
-    if "tenant.view" not in allowed_permissions(org):
-        raise PermissionDenied("Module locatif indisponible.")
-    due=RentDue.objects.filter(pk=due_id,lease__organization=org,lease__tenant=grant.client,lease__status="active").first()
-    if not due:
-        raise NotFound()
-    paid=due.operations.filter(voided_at__isnull=True).aggregate(total=Sum("amount"))["total"] or 0
-    return prepare_locked(org,request.user,"rent",str(due.pk),due.amount-paid,request_key(key))
