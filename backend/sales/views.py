@@ -122,8 +122,9 @@ def choices(request,org_id,kind):
 @api_view(["GET","POST"])
 def sales(request,org_id):
     if request.method=="GET":
-        org,m=access(request,org_id)
-        return page(request,filtered(request,org,m).select_related("branch","buyer","seller").order_by("-created_at","-pk"),sale_data)
+        with transaction.atomic():
+            org,m=access(request,org_id,lock=True)
+            return page(request,filtered(request,org,m).select_related("branch","buyer","seller").order_by("-created_at","-pk"),sale_data)
     d=parse(SaleInput,request);require_confirm(d)
     with transaction.atomic():
         org,m=access(request,org_id,"land.sell",True)
@@ -163,6 +164,8 @@ def sales(request,org_id):
             existing=Sale.objects.filter(organization=org,property=p,state__in=["active","completed"])
             if (existing.filter(Q(unit__isnull=True)|Q(unit=u)).exists() if u else existing.exists()): raise ValidationError("Ce bien possède déjà une vente.")
             if d.get("seller_id"): seller=person_for(org,m,"seller",d["seller_id"])
+            if p.ownerships.count()>1: raise ValidationError("Copropriété : traitement individuel des quotes-parts non pris en charge.")
+            if not u and p.ownerships.filter(mandates__status="active").exists(): raise ValidationError("Terminez le mandat de location actif avant cette vente.")
             if p.ownerships.exists() and (not seller or not p.ownerships.filter(client=seller).exists()): raise ValidationError("Le vendeur doit correspondre au propriétaire déclaré du bien.")
             asset=p.name+(" · "+u.name if u else "");asset_ref=str(target.reference)
         if seller and seller.pk==buyer.pk: raise ValidationError("Acheteur et vendeur distincts.")
@@ -187,15 +190,17 @@ def sales(request,org_id):
 @never_cache
 @api_view(["GET"])
 def detail(request,org_id,sale_id):
-    org,m=access(request,org_id);return Response(sale_data(find(org,m,sale_id),True))
+    with transaction.atomic():
+        org,m=access(request,org_id,lock=True);return Response(sale_data(find(org,m,sale_id),True))
 
 @never_cache
 @api_view(["GET"])
+@transaction.atomic
 def overview(request,org_id):
-    org,m=access(request,org_id)
+    org,m=access(request,org_id,lock=True)
     qs=filtered(request,org,m).exclude(state="cancelled")
     result={"count":qs.count(),"contracted":0,"paid":0,"remaining":0,"late":0,"commission":0,"seller_remaining":0,"remitted":0,"branches":[{"id":b.pk,"name":b.name,"active":b.active} for b in branches(org,m).order_by("-is_main","name")]}
-    for s in qs.prefetch_related("installments","operations"):
+    for s in qs.prefetch_related("installments","operations").iterator(chunk_size=250):
         t=totals(s);result["contracted"]+=s.price_xof
         for k in ("paid","remaining","commission","seller_remaining","remitted"): result[k]+=t[k]
         result["late"]+=sum(i["remaining"] for i in schedule(s,t["paid"]) if i["late"])
@@ -277,9 +282,11 @@ def decision(request,org_id,sale_id,action):
 @never_cache
 @api_view(["GET"])
 def contract(request,org_id,sale_id):
-    org,m=access(request,org_id);s=find(org,m,sale_id)
+    with transaction.atomic():
+        org,m=access(request,org_id,lock=True);s=find(org,m,sale_id)
+        data=sale_data(s,True)
     audit(org,request.user,"sale.contract_printed",s.pk)
-    return contract_report(s,sale_data(s,True))
+    return contract_report(s,data)
 
 @never_cache
 @api_view(["GET"])
