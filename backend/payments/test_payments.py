@@ -115,3 +115,19 @@ def test_provider_rejects_mismatched_amount(setup):
         saspay.validate(data,intent)
     data["amount"]="10000.00"
     assert saspay.validate(data,intent)==data["id"]
+
+def test_subscription_history_is_private(setup):
+    user,org,other,outside,_=setup
+    plan=Plan.objects.create(name="History",monthly_xof=9000,published=True)
+    c=session(user)
+    path=ROOT+f"subscriptions/{org.pk}/"
+    res=c.post(path+"prepare/",{"plan_id":plan.pk,"billing":"monthly","request_key":key()},format="json")
+    assert res.status_code==200
+    response=c.get(path+"history/")
+    assert response.status_code==200
+    row=response.json()["items"][0]
+    assert row["id"]==res.json()["id"] and row["amount_xof"]==9000
+    assert row["billing"]=="monthly" and row["checkout"] is None
+    assert "request_key" not in row
+    assert session(other).get(path+"history/").status_code==404
+    assert session(other).get(ROOT+f"subscriptions/{outside.pk}/history/").json()["count"]==0
