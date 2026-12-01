@@ -1,3 +1,4 @@
+import {apiFetch} from './sessionEvents';
 export type Page<T>={items:T[];count:number;page:number;pages:number};
 export type Person={id:number;name:string;email:string;phone:string|null;kind:string;active:boolean;protected:boolean;mfa:boolean;created_at:string};
 export const limitLabels={"max_agencies":"Agences / succursales","max_agents":"Collaborateurs actifs et invitations","max_properties":"Biens immobiliers","max_listings":"Annonces actives","max_roles":"Rôles (4 profils inclus)","max_parcels":"Parcelles","max_lots":"Lots","max_clients":"Clients","max_contracts":"Contrats","max_templates":"Modèles de contrats","max_documents":"Documents métier","max_leases":"Contrats de location","max_social_housing":"Logements sociaux","max_rent_to_own":"Contrats location-vente"};
@@ -21,14 +22,14 @@ async function parse<T>(r:Response):Promise<T>{
  return data as T;
 }
 export async function platformGet<T>(path:string,signal?:AbortSignal):Promise<T>{
- return parse(await fetch(base+path,{credentials:'same-origin',cache:'no-store',signal}));
+ return parse(await apiFetch(base+path,{credentials:'same-origin',cache:'no-store',signal}));
 }
 export async function platformMutate<T>(path:string,data:object,method:'POST'|'PATCH'|'DELETE'='POST'):Promise<T>{
- const csrf=await parse<{csrfToken:string}>(await fetch('/api/v1/auth/csrf/',{credentials:'same-origin',cache:'no-store'}));
+ const csrf=await parse<{csrfToken:string}>(await apiFetch('/api/v1/auth/csrf/',{credentials:'same-origin',cache:'no-store'}));
  const multipart=data instanceof FormData;
  const headers:Record<string,string>={'X-CSRFToken':csrf.csrfToken};
  if(!multipart)headers['Content-Type']='application/json';
- return parse(await fetch(base+path,{method,credentials:'same-origin',cache:'no-store',headers,body:multipart?data:JSON.stringify(data)}));
+ return parse(await apiFetch(base+path,{method,credentials:'same-origin',cache:'no-store',headers,body:multipart?data:JSON.stringify(data)}));
 }
 export const documentUrl=(path:string)=>base+path;
 export const statusLabel=(status:string)=>(({draft:'À compléter',submitted:'À vérifier',approved:'Vérifié',rejected:'À corriger',active:'Actif',expired:'Expiré',scheduled:'Programmé'} as Record<string,string>)[status]??status);

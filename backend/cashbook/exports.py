@@ -19,8 +19,11 @@ def row_values(row):
 HEAD=["Date","Agence","Compte","Nature","Bien","Référence","Montant signé (FCFA)","Agent","Observation"]
 
 def excel_report(org,a,b,rows):
-    buf=BytesIO()
     table=[[org],["Journal financier — "+str(a)+" au "+str(b)],HEAD]+[row_values(r) for r in rows]+[["Total net","","","","","",sum(r["amount"] for r in rows)]]
+    return excel_table(table,f"journal-{a}-{b}.xlsx")
+
+def excel_table(table,filename):
+    buf=BytesIO()
     def cell(value,i,n):
         address=chr(65+i)+str(n)
         if isinstance(value,int): return f'<c r="{address}"><v>{value}</v></c>'
@@ -33,7 +36,7 @@ def excel_report(org,a,b,rows):
         z.writestr("xl/_rels/workbook.xml.rels",'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>')
         z.writestr("xl/worksheets/sheet1.xml",'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>'+''.join(f'<col min="{i}" max="{i}" width="{w}" customWidth="1"/>' for i,w in enumerate([24,25,20,30,24,42,24,24,50],1))+'</cols><sheetData>'+body+'</sheetData></worksheet>')
     response=HttpResponse(buf.getvalue(),content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-    response["Content-Disposition"]=f'attachment; filename="journal-{a}-{b}.xlsx"'
+    response["Content-Disposition"]=f'attachment; filename="{filename}"'
     response["X-Content-Type-Options"]="nosniff"
     return response
 

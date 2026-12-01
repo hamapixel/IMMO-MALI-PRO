@@ -141,12 +141,30 @@ def add_role(request,org_id,role,client_id):
         org,m,field=client_access(request,org_id,role,True,True)
         if not founder(org,m): raise PermissionDenied()
         c=get_client(org,m,field,client_id)
-        target=object_payload(request).get("role")
+        payload=object_payload(request)
+        target=payload.get("role")
+        action=payload.get("action","add")
+        if action not in ("add","remove"): raise ValidationError("Action invalide.")
         if not isinstance(target,str) or target not in ROLES: raise ValidationError("Relation invalide.")
         target_field,_,manage=ROLES[target]
         if manage not in permission_codes(m) or (target=="landlord" and org.kind!="agency"): raise PermissionDenied()
-        setattr(c,target_field,True);c.save(update_fields=[target_field])
-        audit(org,request.user,"client.role_added",c.pk,{"role":target})
+        if action=="remove":
+            if not getattr(c,target_field): raise ValidationError("Cette relation n’existe pas.")
+            if not (c.is_landlord and c.is_tenant): raise ValidationError("Conservez au moins une relation sur cette fiche.")
+            if target=="landlord" and (c.ownerships.exists() or c.owner_shares.exists() or c.owner_payouts.exists() or c.owner_charges.exists()):
+                raise ValidationError("Relation bailleur protégée : cette fiche possède un bien rattaché, un mandat ou un historique financier.")
+            if target=="tenant" and c.leases.exists():
+                raise ValidationError("Relation locataire protégée : cette fiche possède un historique de baux.")
+            reason=payload.get("reason")
+            if not isinstance(reason,str) or not reason.strip() or len(reason)>500:
+                raise ValidationError("Indiquez le motif du retrait (500 caractères maximum).")
+            setattr(c,target_field,False);c.save(update_fields=[target_field])
+            audit(org,request.user,"client.role_removed",c.pk,{"role":target,"reason":reason.strip()})
+        elif not getattr(c,target_field):
+            if payload.get("confirmed") is not True:
+                raise ValidationError("Confirmez explicitement la seconde relation du client.")
+            setattr(c,target_field,True);c.save(update_fields=[target_field])
+            audit(org,request.user,"client.role_added",c.pk,{"role":target})
     return Response(data(c,True))
 
 @never_cache

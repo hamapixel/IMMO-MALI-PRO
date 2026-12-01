@@ -82,7 +82,7 @@ def filtered(request,bs):
         if method not in dict(METHODS): raise ValidationError("Compte invalide.")
         qs=qs.filter(method=method)
     q=request.query_params.get("q","").strip()[:100]
-    if q: qs=qs.filter(Q(label__icontains=q)|Q(manual__note__icontains=q)|Q(rental__note__icontains=q)|Q(manual__reference__icontains=q)|Q(rental__reference__icontains=q)|Q(rental__lease__property__name__icontains=q))
+    if q: qs=qs.filter(Q(label__icontains=q)|Q(manual__note__icontains=q)|Q(rental__note__icontains=q)|Q(manual__reference__icontains=q)|Q(rental__reference__icontains=q)|Q(rental__lease__property__name__icontains=q)|Q(payout__reference__icontains=q)|Q(payout__note__icontains=q)|Q(payout__landlord__first_name__icontains=q)|Q(payout__landlord__last_name__icontains=q)|Q(payout__landlord__company_name__icontains=q))
     return qs
 
 def total(qs):
@@ -97,10 +97,11 @@ def stats(qs):
 def entry_data(e):
     manual=e.manual
     rent=e.rental
+    payout=e.payout
     return {"id":e.pk,"branch":e.branch.name,"method":e.method,"amount":e.amount,"category":e.category,"label":e.label,
-            "reference":str((manual or rent).reference),"event_at":e.event_at,"actor":e.actor.display_name or e.actor.username,
-            "note":manual.note if manual else rent.note,"correction":e.leg>=(3 if manual else 2),
-            "source":"manual" if manual else "rental","property":rent.lease.property.name if rent else ""}
+            "reference":str((manual or rent or payout).reference),"event_at":e.event_at,"actor":e.actor.display_name or e.actor.username,
+            "note":(manual or rent or payout).note,"correction":e.leg>=(3 if manual else 2),
+            "source":"manual" if manual else "rental" if rent else "payout","property":rent.lease.property.name if rent else ""}
 
 def manual_data(o):
     return {"id":o.pk,"reference":str(o.reference),"branch":o.branch.name,"kind":o.kind,"method":o.method,"destination":o.destination,
@@ -139,7 +140,7 @@ def overview(request,org_id):
 @api_view(["GET"])
 def journal(request,org_id):
     org,m,_=access(request,org_id)
-    qs=filtered(request,selected(request,org,m)).select_related("branch","actor","manual","rental__lease__property")
+    qs=filtered(request,selected(request,org,m)).select_related("branch","actor","manual","rental__lease__property","payout")
     return page(request,qs.order_by("-event_at","-id"),entry_data)
 
 @never_cache
@@ -241,6 +242,8 @@ def decide(request,org_id,operation_id):
             if o.state!="posted" or o.kind=="opening": raise ValidationError("Cette opération ne peut pas être annulée.")
             if not reason: raise ValidationError("Motif obligatoire.")
             reverse_manual(o,request.user);o.state="void"
+            from payouts.services import reverse_charge
+            reverse_charge(o,request.user,reason)
         o.decided_by=request.user;o.decided_at=timezone.now();o.decision_reason=reason
         o.save(update_fields=["state","decided_by","decided_at","decision_reason"])
         audit(org,request.user,"cash.manual_"+action,o.pk,{"reason":reason})
@@ -252,7 +255,7 @@ def decide(request,org_id,operation_id):
 def report(request,org_id):
     org,m,_=access(request,org_id,"report.financial",True)
     bs=selected(request,org,m);a,b=daterange(request)
-    qs=filtered(request,bs).select_related("branch","actor","manual","rental__lease__property").order_by("event_at","id")
+    qs=filtered(request,bs).select_related("branch","actor","manual","rental__lease__property","payout").order_by("event_at","id")
     if qs.count()>10000: raise ValidationError("Réduisez la période : 10 000 écritures maximum par export.")
     rows=[entry_data(e) for e in qs]
     audit(org,request.user,"cash.report_exported",org.pk,{"start":str(a),"end":str(b)})

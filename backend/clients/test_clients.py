@@ -48,7 +48,7 @@ def test_dual_relation_and_homonyms(setup):
     a=person(c,org);b=person(c,org)
     assert a["reference"]!=b["reference"]
     assert c.post(base(org)+"landlord/",{"kind":"person","first_name":"M","last_name":"T"},format="json").status_code==400
-    r=c.post(base(org)+f"landlord/{a['id']}/role/",{"role":"tenant"},format="json")
+    r=c.post(base(org)+f"landlord/{a['id']}/role/",{"role":"tenant","confirmed":True},format="json")
     assert r.status_code==200
     assert r.json()["reference"]==a["reference"]
     assert c.get(base(org)+"tenant/").json()["count"]==1
@@ -123,3 +123,36 @@ def test_independent_owner_has_tenants_not_mandates(setup):
     assert c.get(base(org)+"landlord/").status_code==403
     assert c.get(base(org)+"mandates/").status_code==403
     assert person(c,org,"tenant")["is_tenant"]
+
+
+def test_separate_directories_and_remove_mistaken_role(setup):
+    user,org,other,_,_=setup;c=session(user)
+    a=person(c,org,"tenant")
+    assert a["is_tenant"] and not a["is_landlord"]
+    assert c.get(base(org)+"landlord/").json()["count"]==0
+    path=base(org)+f"tenant/{a['id']}/role/"
+    assert c.post(path,{"role":"landlord","action":"add"},format="json").status_code==400
+    assert c.get(base(org)+"landlord/").json()["count"]==0
+    assert c.post(path,{"role":"landlord","action":"add","confirmed":True},format="json").status_code==200
+    assert c.get(base(org)+"landlord/").json()["count"]==1
+    assert c.post(path,{"role":"landlord","action":"remove"},format="json").status_code==400
+    assert session(other).post(path,{"role":"landlord","action":"remove","reason":"Erreur"},format="json").status_code==404
+    r=c.post(path,{"role":"landlord","action":"remove","reason":"Ajout par erreur"},format="json")
+    assert r.status_code==200 and r.json()["reference"]==a["reference"]
+    assert r.json()["is_tenant"] and not r.json()["is_landlord"]
+    assert c.get(base(org)+"landlord/").json()["count"]==0
+    assert c.get(base(org)+"tenant/").json()["count"]==1
+    assert c.post(path,{"role":"tenant","action":"remove","reason":"Erreur"},format="json").status_code==400
+    assert AuditLog.objects.filter(organization=org,action="client.role_removed").count()==1
+
+def test_cannot_remove_role_with_linked_property_or_lease(setup):
+    from leases.models import Lease
+    user,org,_,_,p=setup;c=session(user)
+    a=person(c,org)
+    path=base(org)+f"landlord/{a['id']}/role/"
+    assert c.post(path,{"role":"tenant","confirmed":True},format="json").status_code==200
+    assert c.post(base(org)+"ownerships/",{"client_id":a["id"],"property_id":p.pk},format="json").status_code==201
+    assert c.post(path,{"role":"landlord","action":"remove","reason":"Erreur"},format="json").status_code==400
+    Lease.objects.create(organization=org,tenant_id=a["id"],property=p,starts_on=timezone.localdate(),rent_xof=35000)
+    assert c.post(path,{"role":"tenant","action":"remove","reason":"Erreur"},format="json").status_code==400
+    assert Client.objects.filter(pk=a["id"],is_landlord=True,is_tenant=True).exists()

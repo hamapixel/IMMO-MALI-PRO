@@ -51,7 +51,8 @@ class Entry(models.Model):
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="cash_entries")
     rental = models.ForeignKey("rentals.Operation", on_delete=models.PROTECT, related_name="cash_entries", null=True, blank=True)
     manual = models.ForeignKey("ManualOperation", on_delete=models.PROTECT, related_name="entries", null=True, blank=True)
+    payout = models.ForeignKey("payouts.Payout", on_delete=models.PROTECT, related_name="cash_entries", null=True, blank=True)
     leg = models.PositiveSmallIntegerField(default=1)
     class Meta:
-        constraints = [models.CheckConstraint(condition=~models.Q(amount=0),name="cash_entry_nonzero"), models.CheckConstraint(condition=(models.Q(rental__isnull=False,manual__isnull=True)|models.Q(rental__isnull=True,manual__isnull=False)),name="cash_entry_one_source"), models.UniqueConstraint(fields=["rental","leg"],name="cash_rental_leg_unique"), models.UniqueConstraint(fields=["manual","leg"],name="cash_manual_leg_unique")]
+        constraints = [models.CheckConstraint(condition=~models.Q(amount=0),name="cash_entry_nonzero"), models.CheckConstraint(condition=(models.Q(rental__isnull=False,manual__isnull=True,payout__isnull=True)|models.Q(rental__isnull=True,manual__isnull=False,payout__isnull=True)|models.Q(rental__isnull=True,manual__isnull=True,payout__isnull=False)),name="cash_entry_one_source"), models.UniqueConstraint(fields=["rental","leg"],name="cash_rental_leg_unique"), models.UniqueConstraint(fields=["manual","leg"],name="cash_manual_leg_unique"), models.UniqueConstraint(fields=["payout","leg"],name="cash_payout_leg_unique")]
         indexes = [models.Index(fields=["branch","event_at"],name="cash_branch_date_idx")]

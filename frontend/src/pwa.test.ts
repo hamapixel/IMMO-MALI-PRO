@@ -33,3 +33,25 @@ describe('PWA public assets',()=>{
   expect(await respondWith.mock.calls[0][0]).toBe(fallback);
  });
 });
+
+describe('P11 startup reliability',()=>{
+ it('has a visible static house loader and manual recovery before React starts',()=>{
+  const html=readFileSync('index.html','utf8');
+  expect(html).toContain('id="immo-boot"');
+  expect(html).toContain('src="/logo.svg"');
+  expect(html).toContain('Réessayer si le chargement persiste');
+  expect(html).toContain('/boot.js');
+ });
+ it('does not replace an authorization error with the offline fallback',async()=>{
+  const handlers:Record<string,(event:any)=>void>={};
+  const fallback={status:200,body:'offline'};
+  const denied={status:403,body:'denied'};
+  const fetchMock=vi.fn().mockResolvedValueOnce(denied).mockResolvedValueOnce({status:503});
+  runInNewContext(readFileSync('public/sw.js','utf8'),{URL,self:{location:{origin:'https://immo.test'},addEventListener:(name:string,handler:(event:any)=>void)=>{handlers[name]=handler;}},caches:{match:vi.fn().mockResolvedValue(fallback)},fetch:fetchMock,Response});
+  const request={method:'GET',url:'https://immo.test/',mode:'navigate'};
+  const respondWith=vi.fn();handlers.fetch({request,respondWith});
+  expect(await respondWith.mock.calls[0][0]).toBe(denied);
+  handlers.fetch({request,respondWith});
+  expect(await respondWith.mock.calls[1][0]).toBe(fallback);
+ });
+});

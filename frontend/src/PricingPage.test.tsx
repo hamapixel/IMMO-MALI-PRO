@@ -18,6 +18,8 @@ describe('public pricing',()=>{
  it('does not invent offers when none are published',async()=>{
   vi.mocked(platformGet).mockResolvedValue({items:[],page:1,pages:1,count:0});
   render(<PricingPage/>);
-  expect(await screen.findByText(/offres seront publiées/)).toBeTruthy();
+  expect(await screen.findByText('Aucune offre d’abonnement publiée pour le moment.')).toBeTruthy();
+  expect(screen.queryByText('Comparaison détaillée')).toBeNull();
+  expect(screen.queryByText(/FCFA \/ mois/)).toBeNull();
  });
 });

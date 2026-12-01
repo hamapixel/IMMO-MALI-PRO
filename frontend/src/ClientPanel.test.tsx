@@ -40,3 +40,44 @@ describe('P07 client directory',()=>{
   expect(screen.getByLabelText('Téléphone')).toBeTruthy();
  });
 });
+
+
+it('requires confirmation and a reason to remove a mistaken landlord relation',async()=>{
+ const client={id:3,reference:'12345678-1234',name:'Client test',kind:'person',first_name:'Client',last_name:'test',company_name:'',phone:'',whatsapp:'',email:'',address:'',is_landlord:true,is_tenant:true,active:true};
+ vi.mocked(clientGet).mockImplementation(async path=>path.includes('documents/')?[]:path==='org/landlord/3/'?client:{items:[client],count:1,page:1,pages:1});
+ vi.mocked(clientMutate).mockResolvedValue({...client,is_landlord:false});
+ render(<ClientPanel org={org} tab="landlords"/>);
+ expect(await screen.findByText('Bailleur et locataire')).toBeTruthy();
+ fireEvent.click(screen.getByRole('button',{name:'Détails'}));
+ fireEvent.click(await screen.findByRole('button',{name:'Retirer la relation bailleur'}));
+ const confirm=screen.getByRole('button',{name:'Confirmer le retrait'}) as HTMLButtonElement;
+ expect(confirm.disabled).toBe(true);
+ expect(clientMutate).not.toHaveBeenCalled();
+ fireEvent.change(screen.getByLabelText('Motif du retrait'),{target:{value:'Ajout par erreur'}});
+ fireEvent.click(confirm);
+ await waitFor(()=>expect(clientMutate).toHaveBeenCalledWith('org/landlord/3/role/',{role:'landlord',action:'remove',reason:'Ajout par erreur'}));
+ await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());
+});
+it('does not add a second relation before confirmation',async()=>{
+ const client={id:3,reference:'12345678-1234',name:'Client test',kind:'person',first_name:'Client',last_name:'test',company_name:'',phone:'',whatsapp:'',email:'',address:'',is_landlord:false,is_tenant:true,active:true};
+ vi.mocked(clientGet).mockImplementation(async path=>path.includes('documents/')?[]:path==='org/tenant/3/'?client:{items:[client],count:1,page:1,pages:1});
+ render(<ClientPanel org={org} tab="tenants"/>);
+ fireEvent.click(await screen.findByRole('button',{name:'Détails'}));
+ fireEvent.click(await screen.findByRole('button',{name:'Ajouter la relation bailleur'}));
+ expect(screen.getByRole('button',{name:'Confirmer l’ajout'})).toBeTruthy();
+ expect(clientMutate).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole('button',{name:'Annuler'}));
+ expect(clientMutate).not.toHaveBeenCalled();
+});
+
+it('adds a second relationship only after explicit confirmation',async()=>{
+ const client={id:3,reference:'12345678-1234',name:'Client test',kind:'person',first_name:'Client',last_name:'test',company_name:'',phone:'',whatsapp:'',email:'',address:'',is_landlord:false,is_tenant:true,active:true};
+ vi.mocked(clientGet).mockImplementation(async path=>path.includes('documents/')?[]:path==='org/tenant/3/'?client:{items:[client],count:1,page:1,pages:1});
+ vi.mocked(clientMutate).mockResolvedValue({...client,is_landlord:true});
+ render(<ClientPanel org={org} tab="tenants"/>);
+ fireEvent.click(await screen.findByRole('button',{name:'Détails'}));
+ fireEvent.click(await screen.findByRole('button',{name:'Ajouter la relation bailleur'}));
+ expect(clientMutate).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole('button',{name:'Confirmer l’ajout'}));
+ await waitFor(()=>expect(clientMutate).toHaveBeenCalledWith('org/tenant/3/role/',{role:'landlord',action:'add',confirmed:true}));
+});

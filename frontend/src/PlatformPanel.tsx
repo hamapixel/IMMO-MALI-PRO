@@ -1,3 +1,4 @@
+import {AppLoading} from './AppStatus';
 import {useEffect,useState,type FormEvent,type ReactNode} from 'react';
 import {Building2,House,Users,ShieldCheck,FileCheck,CreditCard,Activity,Search,ChevronLeft,ChevronRight,Download} from 'lucide-react';
 import {platformGet,platformMutate,documentUrl,statusLabel,type Stats,type Page,type Org,type OrgDetail,type Person,type Plan,type Audit,type PlanLimits,limitLabels,limitKeys,planPrice} from './platform';
@@ -13,7 +14,7 @@ function useLoad<T>(path:string,revision:number){
  useEffect(()=>{const c=new AbortController();setValue(null);setError('');setLoading(true);platformGet<T>(path,c.signal).then(x=>{if(!c.signal.aborted)setValue(x);}).catch(e=>{if(!c.signal.aborted)setError(e.message);}).finally(()=>{if(!c.signal.aborted)setLoading(false);});return()=>c.abort();},[path,revision]);
  return {value,error,loading};
 }
-function LoadState({loading,error,children}:{loading:boolean;error:string;children:ReactNode}){return loading?<p className="workspace-card" role="status">Chargement…</p>:error?<p className="auth-error" role="alert">{error}</p>:<>{children}</>;}
+function LoadState({loading,error,children}:{loading:boolean;error:string;children:ReactNode}){return loading?<AppLoading/>:error?<p className="auth-error" role="alert">{error}</p>:<>{children}</>;}
 function Paged<T>({path,revision,renderItem,label}:{path:string;revision:number;renderItem:(x:T)=>ReactNode;label:string}){
  const [q,setQ]=useState('');const [page,setPage]=useState(1);
  const link=path+(path.includes('?')?'&':'?')+new URLSearchParams({q,page:String(page)});

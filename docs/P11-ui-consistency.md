@@ -1,0 +1,5 @@
+# Navigation et cohérence des interfaces
+- Logo animé réservé au chargement initial de l'application, y compris l'actualisation complète du navigateur. Les chargements locaux utilisent un indicateur discret après 350 ms; les vérifications de connexion en arrière-plan ne déclenchent pas le grand écran. Écran d'erreur explicite conservé si la session ne peut pas être vérifiée.
+- Références aux étapes de développement retirées des textes utilisateur inspectés, notamment profil, connexion, contrats, caisse et mandats. Documentation et noms de tests conservés.
+- Répertoires clients isolés par organisation et relation. Création avec une seule relation selon le répertoire; ajout de la seconde par le directeur avec confirmation explicite côté interface et API. Retrait motivé possible uniquement si aucune dépendance métier n'utilise cette relation. Aucune correction automatique des fiches existantes. Le journal d'audit permet de rechercher les ajouts de relation.
+- Vérifier la navigation, les coupures de connexion et les répertoires en local après la CI. Les données de démonstration ne sont pas modifiées.
