@@ -84,6 +84,9 @@ def test_reservation_is_atomic_idempotent_and_nonfinancial(land_setup):
     assert release(c,org,r.json()["id"]).status_code==200
     assert Parcel.objects.get(pk=pid).status=="available"
     assert release(c,org,r.json()["id"]).status_code==400
+    assert c.patch(base(org)+f"parcels/{pid}/",{"name":"Parcelle renommée","price_xof":3000000},format="json").status_code==200
+    history=c.get(base(org)+"reservations/").json()["items"][0]
+    assert history["parcel"]=="Parcelle test" and history["price_xof"]==2500000
     assert reserve(c,org,pid,buyer).status_code==201
 
 def test_expired_reservation_requires_explicit_release(land_setup):

@@ -64,6 +64,7 @@ class Migration(migrations.Migration):
             ("request_key",models.UUIDField(unique=True,editable=False)),
             ("price_xof",models.PositiveBigIntegerField()),
             ("expires_on",models.DateField()),
+            ("snapshot",models.JSONField(default=dict)),
             ("note",models.CharField(max_length=500,blank=True)),
             ("state",models.CharField(max_length=12,choices=[("active","Active"),("released","Libérée"),("expired","Expirée")],default="active")),
             ("actor",models.ForeignKey(to=settings.AUTH_USER_MODEL,on_delete=django.db.models.deletion.PROTECT,related_name="land_reservations_created")),

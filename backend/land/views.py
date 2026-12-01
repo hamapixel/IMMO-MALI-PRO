@@ -116,7 +116,8 @@ def series_data(s):
     return {"id":s.pk,"code":s.code,"name":s.name,"development":s.development.name,"development_id":s.development_id,"branch_id":s.development.branch_id,"lot_count":s.parcels.count()}
 
 def reservation_data(r):
-    return {"id":r.pk,"parcel_id":r.parcel_id,"parcel":r.parcel.name,"code":r.parcel.code,"branch":r.parcel.branch.name,"buyer_id":r.buyer_id,"buyer":client_name(r.buyer),"reference":str(r.reference),"price_xof":r.price_xof,"expires_on":r.expires_on,"state":r.state,"overdue":r.state=="active" and r.expires_on<timezone.localdate(),"note":r.note,"created_at":r.created_at,"closed_at":r.closed_at,"closed_reason":r.closed_reason}
+    snap=r.snapshot
+    return {"id":r.pk,"parcel_id":r.parcel_id,"parcel":snap.get("parcel",r.parcel.name),"code":snap.get("code",r.parcel.code),"branch":snap.get("branch",r.parcel.branch.name),"buyer_id":r.buyer_id,"buyer":snap.get("buyer",client_name(r.buyer)),"reference":str(r.reference),"price_xof":r.price_xof,"expires_on":r.expires_on,"state":r.state,"overdue":r.state=="active" and r.expires_on<timezone.localdate(),"note":r.note,"created_at":r.created_at,"closed_at":r.closed_at,"closed_reason":r.closed_reason}
 
 def parcel_data(p):
     return {"id":p.pk,"reference":str(p.reference),"code":p.code,"name":p.name,"branch_id":p.branch_id,"branch":p.branch.name,"series_id":p.series_id,"series":p.series.code if p.series_id else "","development":p.series.development.name if p.series_id else "","seller_id":p.seller_id,"seller":client_name(p.seller) if p.seller_id else "","area_m2":p.area_m2,"price_xof":p.price_xof,"region":p.region,"city":p.city,"district":p.district,"latitude":str(p.latitude) if p.latitude is not None else None,"longitude":str(p.longitude) if p.longitude is not None else None,"title_kind":p.title_kind,"title_reference":p.title_reference,"authorization_reference":p.authorization_reference,"description":p.description,"status":p.status,"branch_active":p.branch.active}
@@ -254,7 +255,7 @@ def reservations(request,org_id):
     org,m=access(request,org_id);bs=selected(request,org,m)
     qs=Reservation.objects.filter(parcel__organization=org,parcel__branch__in=bs).select_related("parcel__branch","buyer")
     q=request.query_params.get("q","").strip()[:100]
-    if q: qs=qs.filter(Q(parcel__code__icontains=q)|Q(parcel__name__icontains=q)|Q(buyer__first_name__icontains=q)|Q(buyer__last_name__icontains=q)|Q(buyer__company_name__icontains=q)|Q(reference__icontains=q))
+    if q: qs=qs.filter(Q(parcel__code__icontains=q)|Q(parcel__name__icontains=q)|Q(buyer__first_name__icontains=q)|Q(buyer__last_name__icontains=q)|Q(buyer__company_name__icontains=q)|Q(reference__icontains=q)|Q(snapshot__parcel__icontains=q)|Q(snapshot__code__icontains=q)|Q(snapshot__buyer__icontains=q))
     state=request.query_params.get("state","")
     if state=="overdue": qs=qs.filter(state="active",expires_on__lt=timezone.localdate())
     elif state:
@@ -281,7 +282,7 @@ def reserve(request,org_id,parcel_id):
         today=timezone.localdate()
         if not today<=d["expires_on"]<=today+timedelta(days=365): raise ValidationError("Date limite entre aujourd’hui et un an.")
         try:
-            with transaction.atomic(): r=Reservation.objects.create(parcel=p,price_xof=p.price_xof,actor=request.user,**d)
+            with transaction.atomic(): r=Reservation.objects.create(parcel=p,price_xof=p.price_xof,actor=request.user,snapshot={"parcel":p.name,"code":p.code,"branch":p.branch.name,"buyer":client_name(buyer),"seller":client_name(p.seller) if p.seller_id else "","area_m2":p.area_m2,"title_reference":p.title_reference,"authorization_reference":p.authorization_reference},**d)
         except IntegrityError: raise ValidationError("Réservation déjà enregistrée ou parcelle non disponible.")
         p.status="reserved";p.save(update_fields=["status"])
         audit(org,request.user,"land.reserved",r.pk,{"parcel":p.pk,"buyer":buyer.pk})
