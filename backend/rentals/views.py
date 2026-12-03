@@ -111,6 +111,7 @@ def dues(request,org_id):
     if state=="paid": qs=qs.filter(paid_total=F("amount"))
     elif state=="partial": qs=qs.filter(paid_total__gt=0,paid_total__lt=F("amount"))
     elif state=="unpaid": qs=qs.filter(paid_total=0)
+    elif state=="remaining": qs=qs.filter(paid_total__lt=F("amount"))
     elif state=="late": qs=qs.filter(paid_total__lt=F("amount"),due_on__lt=timezone.localdate())
     elif state: raise ValidationError("Statut invalide.")
     return page(request,qs.order_by("-period","due_on","id"),due_data)

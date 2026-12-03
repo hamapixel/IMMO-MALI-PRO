@@ -81,3 +81,18 @@ it('adds a second relationship only after explicit confirmation',async()=>{
  fireEvent.click(screen.getByRole('button',{name:'Confirmer l’ajout'}));
  await waitFor(()=>expect(clientMutate).toHaveBeenCalledWith('org/tenant/3/role/',{role:'landlord',action:'add',confirmed:true}));
 });
+
+it('opens the quick tenant form and offers a lease only after successful creation',async()=>{
+ vi.mocked(clientGet).mockResolvedValue({items:[],count:0,page:1,pages:1});
+ vi.mocked(clientMutate).mockResolvedValue({id:42,name:'Awa Diallo',active:true});
+ const onCreateLease=vi.fn();
+ render(<ClientPanel org={org} tab="tenants" initialCreate onCreateLease={onCreateLease}/>);
+ expect(screen.getByRole('dialog',{name:'Nouveau locataire'})).toBeTruthy();
+ fireEvent.change(screen.getByLabelText('Prénom'),{target:{value:'Awa'}});
+ fireEvent.change(screen.getByLabelText('Nom',{exact:true}),{target:{value:'Diallo'}});
+ fireEvent.click(screen.getByRole('button',{name:'Enregistrer'}));
+ const next=await screen.findByRole('button',{name:'Créer son bail'});
+ expect(onCreateLease).not.toHaveBeenCalled();
+ fireEvent.click(next);
+ expect(onCreateLease).toHaveBeenCalledWith({id:42,name:'Awa Diallo'});
+});

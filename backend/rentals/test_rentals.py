@@ -163,3 +163,15 @@ def test_account_breakdown_excludes_voids_and_is_not_period_filtered(setup):
     assert a["advance_refunded"]==10000 and a["advance_balance"]==42500
     l.status="ended";l.closed_on=timezone.localdate();l.save()
     assert c.get(base(org)+"leases/").json()["items"][0]["deposit_remaining"]==0
+
+def test_remaining_filter_includes_partial_but_not_paid(setup):
+    user,org,other,outside,lease=setup
+    c=session(user)
+    due=lease.rent_dues.get()
+    url=base(org)+"dues/?status=remaining"
+    assert c.get(url).json()["count"]==1
+    assert op(c,org,lease,"rent",10000,due_id=due.pk).status_code==201
+    assert c.get(url).json()["items"][0]["remaining"]==25000
+    assert op(c,org,lease,"rent",25000,due_id=due.pk).status_code==201
+    assert c.get(url).json()["count"]==0
+    assert session(other).get(url).status_code==404

@@ -84,3 +84,17 @@ describe('P09 rent payments',()=>{
   expect(screen.queryByRole('button',{name:'Encaisser'})).toBeNull();
  });
 });
+
+it('opens the remaining-rent filter and links to the actual confirmed receipt',async()=>{
+ setup();
+ vi.mocked(rentMutate).mockResolvedValue({id:77,amount:35000});
+ render(<RentPanel org={org} initialFilter="remaining"/>);
+ expect((screen.getByLabelText('Statut du loyer') as HTMLSelectElement).value).toBe('remaining');
+ fireEvent.click(await screen.findByRole('button',{name:'Encaisser'}));
+ expect(rentMutate).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole('button',{name:'Confirmer l’opération'}));
+ const receipt=await screen.findByRole('link',{name:'Voir le nouveau justificatif'});
+ expect(receipt.getAttribute('href')).toBe('/api/v1/rentals/org/operations/77/receipt/?paper=a5');
+ fireEvent.change(screen.getByLabelText('Format des justificatifs'),{target:{value:'a4'}});
+ expect(receipt.getAttribute('href')).toContain('paper=a4');
+});
