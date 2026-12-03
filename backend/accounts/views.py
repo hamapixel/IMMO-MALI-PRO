@@ -3,6 +3,7 @@ import re
 import secrets
 import time
 import uuid
+from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth import authenticate, login, logout, get_user_model
@@ -13,6 +14,7 @@ from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
+from django.utils import timezone
 from django.utils.crypto import constant_time_compare
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode
@@ -85,7 +87,10 @@ def finish(request, user, verified=False):
     request.session.pop("pending_auth", None)
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
     request.session["mfa_verified"] = verified
-    request.session.set_expiry(12 * 60 * 60)
+    # A bounded, persistent session: ordinary workspaces survive several workdays.
+    # An absolute expiry prevents background requests from silently extending it.
+    duration = settings.PLATFORM_SESSION_AGE if user.is_superuser or user.is_staff else settings.WORKSPACE_SESSION_AGE
+    request.session.set_expiry(timezone.now() + timedelta(seconds=duration))
     return {"state": "authenticated", "user": public_user(user)}
 
 
