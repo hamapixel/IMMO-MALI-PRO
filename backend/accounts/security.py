@@ -14,18 +14,40 @@ class IsFullyAuthenticated(BasePermission):
         ))
 
 
+# Atomic fixed windows. An exhausted IP cannot keep allocating new identity
+# keys; rejected attempts do not extend the window or grow counters.
+_RATE_SCRIPT = """
+local function blocked(key, limit)
+    local value = redis.call('GET', key)
+    if value and redis.call('TTL', key) < 0 then
+        redis.call('EXPIRE', key, ARGV[3])
+    end
+    return value and tonumber(value) >= limit
+end
+local function consume(key)
+    local count = redis.call('INCR', key)
+    if count == 1 then redis.call('EXPIRE', key, ARGV[3]) end
+end
+if blocked(KEYS[1], tonumber(ARGV[1])) then return 0 end
+consume(KEYS[1])
+if #KEYS == 2 then
+    if blocked(KEYS[2], tonumber(ARGV[2])) then return 0 end
+    consume(KEYS[2])
+end
+return 1
+"""
+
+
 def rate_allowed(request, scope, identity="", limit=8, window=300):
-    # REMOTE_ADDR only: do not trust arbitrary X-Forwarded-For.
-    # The reverse proxy must also limit traffic in production.
+    # Only the socket peer is trusted. A reverse proxy must enforce its own
+    # per-client limits; never accept a caller-supplied forwarding header.
     ip = request.META.get("REMOTE_ADDR", "unknown")
     keys = ["auth:rate:" + scope + ":ip:" + hashlib.sha256(ip.encode()).hexdigest()]
     if identity:
         keys.append("auth:rate:" + scope + ":id:" + hashlib.sha256(identity.encode()).hexdigest())
-    script = "local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]); end; return n"
     try:
         with Redis.from_url(settings.REDIS_URL, socket_timeout=2, socket_connect_timeout=2) as redis:
-            counts = [redis.eval(script, 1, key, window) for key in keys]
-        return counts[0] <= limit * 5 and (len(counts) == 1 or counts[1] <= limit)
+            return redis.eval(_RATE_SCRIPT, len(keys), *keys, limit * 5, limit, window) == 1
     except RedisError:
         return False
 
