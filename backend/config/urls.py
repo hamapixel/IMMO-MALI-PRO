@@ -1,8 +1,10 @@
 from django.urls import path, include
 from core.views import live, ready
 from core.reports import report
+from core.dashboard import dashboard
 
 urlpatterns = [
+    path('api/v1/dashboard/<uuid:org_id>/', dashboard),
     path('api/v1/notifications/', include('notifications.urls')),
     path('api/v1/payments/', include('payments.urls')),
     path('api/v1/reports/<uuid:org_id>/<str:kind>/', report),
