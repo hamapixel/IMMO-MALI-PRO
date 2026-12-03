@@ -8,10 +8,11 @@ import { ArrowLeft, Building2, Eye, EyeOff, LockKeyhole, ShieldCheck } from 'luc
 import { session, post, type AuthState, type AccountType } from './auth';
 
 type Page='login'|'signup'|'forgot'|'reset';
+function signupType():AccountType|null{const value=new URLSearchParams(location.search).get('inscription');return value==='agency'||value==='owner'||value==='client'?value:null;}
 const roles:Record<string,string>={agency:'Agence immobilière',owner:'Propriétaire indépendant',client:'Espace client',superadmin:'Superadministration'};
 function resetParams(){return new URLSearchParams(location.hash.startsWith('#reset?')?location.hash.slice(7):'');}
 export default function AuthPage(){
- const [page,setPage]=useState<Page>(location.hash.startsWith('#reset?')?'reset':'login');
+ const [page,setPage]=useState<Page>(location.hash.startsWith('#reset?')?'reset':signupType()?'signup':'login');
  const [state,setState]=useState<AuthState>({state:'anonymous'});
  const [loading,setLoading]=useState(true);
  const [unavailable,setUnavailable]=useState(false);
@@ -27,7 +28,7 @@ export default function AuthPage(){
  const [identity,setIdentity]=useState('');
  const [password,setPassword]=useState('');
  const [visible,setVisible]=useState(false);
- const [type,setType]=useState<AccountType>('client');
+ const [type,setType]=useState<AccountType>(()=>signupType()??'client');
  const [name,setName]=useState('');
  const [phone,setPhone]=useState('');
  const [email,setEmail]=useState('');
@@ -117,7 +118,7 @@ export default function AuthPage(){
        :page==='forgot'?<><h2>Mot de passe oublié</h2><p className="auth-sub">Saisissez l’adresse e-mail associée à votre compte.</p><label className="auth-field">Adresse e-mail<input type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)}/></label><button className="auth-primary" disabled={busy}>Envoyer un lien</button><button type="button" className="auth-link back" onClick={()=>navigate('login')}><ArrowLeft size={16}/> Retour</button></>
        :<><h2>Nouveau mot de passe</h2>{passwordField}<button className="auth-primary" disabled={busy}>Modifier le mot de passe</button></>}
      </form>}
-     <a className="auth-link" href="/annonces">Consulter les annonces immobilières</a><a className="auth-link" href="/tarifs">Voir les tarifs</a><div className="auth-security"><LockKeyhole size={14}/> Connexion sécurisée · BTDIGIT</div>
+     <a className="auth-link" href="/accueil">Découvrir IMMO MALI PRO</a><a className="auth-link" href="/annonces">Consulter les annonces immobilières</a><a className="auth-link" href="/tarifs">Voir les tarifs</a><div className="auth-security"><LockKeyhole size={14}/> Connexion sécurisée · BTDIGIT</div>
     </div>
    </section>
  </main>;
