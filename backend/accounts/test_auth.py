@@ -1,5 +1,6 @@
 import json
 import time
+from datetime import timedelta
 from unittest.mock import patch
 
 import pyotp
@@ -7,6 +8,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.contrib.auth.tokens import default_token_generator
 from django.test import Client
+from django.utils import timezone
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from rest_framework.test import APIClient
@@ -62,6 +64,7 @@ def test_professional_mfa_required(kind):
     assert u.mfa_enabled
     assert result["recovery_codes"][0] not in u.recovery_hashes
     assert c.session["mfa_verified"] is True
+    assert 6*86400 < c.session.get_expiry_age() <= 7*86400
     post(c, "logout/", {})
     assert post(c, "login/", {"identity": u.phone, "password": PASSWORD}).json()["state"] == "mfa"
     assert post(c, "mfa/verify/", {"code": code}).status_code == 401
@@ -84,6 +87,7 @@ def test_superuser_cannot_bypass_mfa():
     assert result.json()["user"]["name"] == "admin-demo"
     assert result.json()["user"]["account_type"] == "superadmin"
     assert c.get(BASE + "session/").json()["user"]["name"] == "admin-demo"
+    assert 11*3600 < c.session.get_expiry_age() <= 12*3600
 
 
 def test_public_registration_cannot_set_privileges():
@@ -155,3 +159,17 @@ def test_wrong_password():
     register(c)
     assert post(c,"login/",{"identity":"70000001","password":"wrong"}).status_code==401
     assert "_auth_user_id" not in c.session
+
+
+def test_workspace_session_survives_two_days_but_has_fixed_expiry():
+    c=Client()
+    assert register(c).status_code==201
+    assert post(c,"login/",{"identity":"70000001","password":PASSWORD}).json()["state"]=="authenticated"
+    now=timezone.now()
+    expiry=c.session.get_expiry_date()
+    assert timedelta(days=6)<expiry-now<=timedelta(days=7)
+    with patch("django.utils.timezone.now",return_value=now+timedelta(days=2)):
+        assert c.get(BASE+"session/").json()["state"]=="authenticated"
+        assert c.session.get_expiry_date()==expiry
+    with patch("django.utils.timezone.now",return_value=now+timedelta(days=8)):
+        assert c.get(BASE+"session/").json()["state"]=="anonymous"
