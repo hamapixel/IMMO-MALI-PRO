@@ -23,6 +23,10 @@ class Property(models.Model):
     sale_xof = models.PositiveBigIntegerField(default=0)
     area_m2 = models.PositiveIntegerField(null=True, blank=True)
     description = models.TextField(blank=True)
+    bedrooms = models.PositiveSmallIntegerField(null=True, blank=True)
+    living_rooms = models.PositiveSmallIntegerField(null=True, blank=True)
+    bathroom_location = models.CharField(max_length=12, choices=[("","Non renseignée"),("inside","Intérieure"),("outside","Extérieure"),("none","Sans douche")], default="", blank=True)
+    bathroom_access = models.CharField(max_length=12, choices=[("","Non renseigné"),("private","Privée"),("shared","Commune")], default="", blank=True)
     region = models.CharField(max_length=100)
     city = models.CharField(max_length=100)
     commune = models.CharField(max_length=100, blank=True)
@@ -44,6 +48,10 @@ class Unit(models.Model):
     sale_xof = models.PositiveBigIntegerField(default=0)
     area_m2 = models.PositiveIntegerField(null=True, blank=True)
     description = models.TextField(blank=True)
+    bedrooms = models.PositiveSmallIntegerField(null=True, blank=True)
+    living_rooms = models.PositiveSmallIntegerField(null=True, blank=True)
+    bathroom_location = models.CharField(max_length=12, choices=[("","Non renseignée"),("inside","Intérieure"),("outside","Extérieure"),("none","Sans douche")], default="", blank=True)
+    bathroom_access = models.CharField(max_length=12, choices=[("","Non renseigné"),("private","Privée"),("shared","Commune")], default="", blank=True)
 
 class Photo(models.Model):
     property = models.ForeignKey("Property", on_delete=models.PROTECT, related_name="photos")
