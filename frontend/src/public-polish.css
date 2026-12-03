@@ -125,3 +125,25 @@
 @media(max-width:800px){.market-shell .market-detail{grid-template-columns:minmax(0,1fr)}.market-shell .market-detail-info{padding:18px;gap:17px}}
 @media(max-width:400px){.market-shell .market-detail-info{padding:14px}.market-shell .market-detail-section dl>div{font-size:13px;gap:8px}.market-shell .market-professional{padding:12px}.market-shell .market-detail-toolbar .market-back{font-size:12px}}
 @media(prefers-reduced-motion:reduce){.market-shell .market-detail-info{animation:none}}
+
+/* Mobile marketplace: keep single listings full width and tabs comfortable. */
+.market-shell .market-nav{gap:6px;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));align-items:stretch}
+.market-shell .market-nav :is(a,button){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:52px;padding:6px 3px;line-height:1.3;font-size:12px;font-weight:650;transition:background .18s,color .18s}
+.market-shell .market-nav :is(a,button)>svg{flex:none}
+.market-shell .market-nav :is(a,button)>span{white-space:normal;overflow-wrap:anywhere}
+.market-shell .market-nav [aria-pressed=true]{color:var(--brand);background:var(--soft)}
+.market-shell .market-card-body h3,.market-shell .market-card-meta{min-height:0}
+.market-shell .market-card-meta{line-height:1.45}
+.market-shell .market-card-body{align-content:start}
+.market-shell .market-public-note{line-height:1.6}
+.market-shell{padding-bottom:calc(86px + env(safe-area-inset-bottom,0px))}
+@media(max-width:600px){
+ .market-shell .market-strip>.market-card:only-child{flex:0 0 100%;max-width:100%}
+ .market-shell .market-grid>.market-card:only-child{grid-column:1/-1}
+ .market-shell .market-card:only-child .market-card-image{aspect-ratio:16/10}
+ .market-shell .market-card:only-child .market-card-body{padding:14px;gap:8px}
+ .market-shell .market-nav{padding-inline:6px;gap:4px;border-radius:16px 16px 0 0}
+ .market-shell .market-nav :is(a,button){font-size:11px}
+ .market-shell .market-main{padding-bottom:12px}
+}
+@media(prefers-reduced-motion:reduce){.market-shell .market-nav :is(a,button){transition:none}}
