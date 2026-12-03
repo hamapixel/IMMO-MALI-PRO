@@ -71,3 +71,16 @@ it('explains a blocked submission and refreshes checks after administrative appr
  await waitFor(()=>expect(screen.getByRole('button',{name:'Soumettre pour modération'})).toHaveProperty('disabled',false));
  expect(listingMutate).not.toHaveBeenCalled();
 });
+
+it('keeps the applied market filters when closing the filter panel',async()=>{
+ vi.mocked(publicGet).mockResolvedValue(page([item]));
+ render(<MarketplacePage/>);
+ await screen.findByText('Villa A');
+ fireEvent.click(screen.getByRole('button',{name:'Filtres'}));
+ fireEvent.change(screen.getByLabelText('Prix minimum (FCFA)'),{target:{value:'100000'}});
+ await waitFor(()=>expect(publicGet).toHaveBeenCalledWith(expect.stringContaining('min_price=100000'),expect.any(AbortSignal)));
+ fireEvent.click(screen.getByRole('button',{name:'Voir les résultats'}));
+ expect(screen.queryByLabelText('Prix minimum (FCFA)')).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'Filtres'}));
+ expect((screen.getByLabelText('Prix minimum (FCFA)') as HTMLInputElement).value).toBe('100000');
+});
