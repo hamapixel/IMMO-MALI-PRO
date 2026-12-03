@@ -435,6 +435,8 @@ def assign_subscription(request,org_id):
         s,created = Subscription.objects.update_or_create(organization=org,defaults={"plan":p,"starts_on":starts,"ends_on":ends})
         log(request.user,"subscription.assigned",org.pk,{"plan":p.pk,"starts_on":str(starts),"ends_on":str(ends),"reason":reason})
         audit(org,request.user,"subscription.assigned",org.pk,{"plan":p.name,"starts_on":str(starts),"ends_on":str(ends)})
+        from notifications.services import owner_notice
+        owner_notice(org,f"subscription:{s.pk}:{p.pk}:{starts}:{ends}","subscription","Abonnement mis à jour",f"Votre formule {p.name} est attribuée du {starts:%d/%m/%Y} au {ends:%d/%m/%Y}.")
     return Response(subscription_data(s))
 
 @never_cache

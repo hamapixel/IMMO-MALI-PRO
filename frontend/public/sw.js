@@ -24,3 +24,24 @@ self.addEventListener('fetch', event => {
     event.respondWith((async()=> (await caches.match(request)) || fetch(request))());
   }
 });
+
+/* P18E: only generic, same-origin alerts; never store private notification data. */
+self.addEventListener('push',event=>{
+  let data;
+  try{data=event.data?.json();}catch{return;}
+  if(data?.type!=='immo-notice')return;
+  event.waitUntil(self.registration.showNotification('IMMO MALI PRO',{
+    body:'Vous avez une nouvelle notification. Ouvrez votre espace sécurisé.',
+    icon:'/icon-192.png',tag:'immo-notice',data:{type:'immo-notice'}
+  }));
+});
+self.addEventListener('notificationclick',event=>{
+  if(event.notification.data?.type!=='immo-notice')return;
+  event.notification.close();
+  event.waitUntil((async()=>{
+    const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    const existing=windows.find(c=>{const url=new URL(c.url);return url.origin===self.location.origin&&url.pathname==='/';});
+    if(existing){await existing.focus();return;}
+    await self.clients.openWindow('/');
+  })());
+});

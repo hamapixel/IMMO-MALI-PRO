@@ -1,0 +1,20 @@
+import {apiFetch} from './sessionEvents';
+export type Billing='monthly'|'annual';
+export type Checkout={intent_id:string;state:string;checkout_url:string|null;sandbox:boolean;accounting_applied:boolean};
+export type Intent={id:string;amount_xof:number;currency:string;state:string;expires_at:string;checkout_enabled:boolean};
+export type PaymentRecord=Intent&{plan_id:number;billing:Billing;created_at:string;checkout:Checkout|null};
+export type PaymentHistory={items:PaymentRecord[];page:number;pages:number;count:number;sandbox_enabled:boolean};
+async function parse<T>(r:Response):Promise<T>{
+ let data:unknown;try{data=await r.json();}catch{throw new Error('Service indisponible.');}
+ if(!r.ok){const d=typeof data==='object'&&data!==null&&'detail'in data?data.detail:data;throw new Error(typeof d==='string'?d:Array.isArray(d)?d.join(' '):'Opération refusée.');}
+ return data as T;
+}
+export async function paymentGet<T>(path:string,signal?:AbortSignal){return parse<T>(await apiFetch('/api/v1/payments/'+path,{credentials:'same-origin',cache:'no-store',signal}));}
+export async function paymentPost<T>(path:string,payload:object){
+ const csrf=await parse<{csrfToken:string}>(await apiFetch('/api/v1/auth/csrf/',{credentials:'same-origin',cache:'no-store'}));
+ return parse<T>(await apiFetch('/api/v1/payments/'+path,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRFToken':csrf.csrfToken},body:JSON.stringify(payload)}));
+}
+export function safeCheckout(url:string|null){
+ if(!url)return null;
+ try{const u=new URL(url);return u.protocol==='https:'&&u.host==='pay.saspay.me'&&!u.username&&!u.password&&u.pathname.startsWith('/checkout/')?u.href:null;}catch{return null;}
+}

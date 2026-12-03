@@ -323,6 +323,8 @@ def moderate(request,pk):
         o=find(Listing.objects.filter(organization=org),pk=pk)
         transition(o,d);log(request.user,"listing."+d["action"],o.reference,{"reason":d["reason"]})
         audit(org,request.user,"listing."+d["action"],o.pk,{"reason":d["reason"]})
+        from notifications.services import owner_notice
+        owner_notice(org,f"listing:{o.pk}:{o.updated_at.isoformat()}","listing","Annonce approuvée" if d["action"]=="approve" else "Annonce à corriger","Consultez votre annonce dans Mes annonces pour connaître la décision.")
     return Response(data(o,True))
 
 @never_cache

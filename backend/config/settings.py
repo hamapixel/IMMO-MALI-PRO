@@ -12,7 +12,7 @@ ALLOWED_HOSTS = ["localhost", "127.0.0.1", "backend"] if DEBUG else [
 ]
 INSTALLED_APPS = [
     "django.contrib.auth", "django.contrib.contenttypes",
-    "django.contrib.sessions", "rest_framework", "accounts", "core", "organizations", "platformops", "properties", "clients", "leases", "rentals", "cashbook", "payouts", "land", "sales", "operations", "clientportal", "marketplace.apps.MarketplaceConfig",
+    "django.contrib.sessions", "rest_framework", "accounts", "core", "organizations", "platformops", "properties", "clients", "leases", "rentals", "cashbook", "payouts", "land", "sales", "operations", "clientportal", "marketplace.apps.MarketplaceConfig", "payments", "notifications",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -57,6 +57,10 @@ CELERY_TASK_SERIALIZER = "json"
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = TIME_ZONE
+# Cookies are scoped to a hostname, NOT a TCP port. Other Django apps on
+# localhost must never overwrite IMMO's authentication or CSRF cookies.
+SESSION_COOKIE_NAME = "immo_mali_sessionid"
+CSRF_COOKIE_NAME = "immo_mali_csrftoken"
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SECURE = not DEBUG
 SESSION_COOKIE_SAMESITE = "Lax"
@@ -72,6 +76,9 @@ if not DEBUG and (len(MFA_MASTER_KEY) < 50 or MFA_MASTER_KEY == SECRET_KEY):
     raise ImproperlyConfigured("Set a distinct, durable MFA_MASTER_KEY.")
 CSRF_COOKIE_HTTPONLY = True
 SESSION_COOKIE_AGE = 12 * 60 * 60
+# Fully authenticated workspace accounts have a fixed seven-day lifetime.
+WORKSPACE_SESSION_AGE = 7 * 24 * 60 * 60
+PLATFORM_SESSION_AGE = 12 * 60 * 60
 PASSWORD_RESET_TIMEOUT = 1800
 DATA_UPLOAD_MAX_MEMORY_SIZE = 16384
 PUBLIC_APP_URL = os.getenv("PUBLIC_APP_URL", "http://localhost:8040" if DEBUG else "")
@@ -92,3 +99,17 @@ DATA_UPLOAD_MAX_NUMBER_FILES = 1
 
 # P09: one scheduler process, hourly catch-up with organization locks.
 CELERY_BEAT_SCHEDULE = {"rent-monthly-catchup": {"task": "rentals.tasks.generate_monthly", "schedule": 3600.0}}
+
+# P18B: SasPay sandbox only, disabled by default.
+SASPAY_SANDBOX_ENABLED = os.getenv("SASPAY_SANDBOX_ENABLED","0") == "1" and DEBUG
+SASPAY_API_KEY = os.getenv("SASPAY_API_KEY","")
+
+# P18E: hourly catch-up, deduplicated reminder stages in Bamako time.
+CELERY_BEAT_SCHEDULE["notification-reminders"] = {"task":"notifications.tasks.send_reminders","schedule":3600.0}
+
+# P18E Web Push is disabled until keys and transport are configured.
+WEB_PUSH_ENABLED = os.getenv("WEB_PUSH_ENABLED","0")=="1"
+WEB_PUSH_PUBLIC_KEY = os.getenv("WEB_PUSH_PUBLIC_KEY","")
+WEB_PUSH_PRIVATE_KEY = os.getenv("WEB_PUSH_PRIVATE_KEY","")
+WEB_PUSH_SUBJECT = os.getenv("WEB_PUSH_SUBJECT","")
+CELERY_BEAT_SCHEDULE["notification-push"]={"task":"notifications.tasks.dispatch_push","schedule":60.0}
