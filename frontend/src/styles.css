@@ -416,3 +416,19 @@ body{background:var(--canvas);color:var(--text)}.auth-panel,.workspace-card,.wor
  .premium-sidebar,.premium-workspace .workspace-button,.premium-workspace .property-primary{transition:none}
  .market-strip,.pricing-strip{scroll-behavior:auto}
 }
+
+/* P19F: public authentication typography, independent from workspace forms. */
+.auth-shell .auth-content{overflow-wrap:anywhere}
+.auth-shell .auth-content form{min-width:0}
+.auth-shell .auth-public-links{display:grid;gap:6px;border-top:1px solid var(--line);padding-top:12px;margin-top:16px}
+.auth-shell .auth-public-links>a{display:grid;grid-template-columns:18px minmax(0,1fr) 15px;align-items:center;gap:9px;padding:9px 11px;min-height:42px;border-radius:10px;background:var(--canvas);border:1px solid var(--line);color:var(--brand);font-size:13px;font-weight:650;line-height:1.45;text-decoration:none;text-align:left;transition:background .18s,border-color .18s}
+.auth-shell .auth-public-links>a>span{min-width:0;white-space:normal;overflow-wrap:anywhere}
+.auth-shell .auth-public-links>a>svg{flex:none;color:var(--accent)}
+.auth-shell .auth-public-links>a:hover{background:var(--soft);border-color:var(--accent)}
+.auth-shell .auth-public-links>a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.auth-shell .auth-footer{margin:14px 0 0;line-height:1.6}
+.auth-shell .auth-links .auth-link{display:inline-flex;align-items:center;justify-content:flex-end;line-height:1.4}
+.auth-shell .auth-content .auth-sub{line-height:1.55}
+.auth-shell .auth-security{line-height:1.5;flex-wrap:wrap;text-align:center}
+@media(max-width:600px){.auth-shell .auth-content{padding:20px 17px}.auth-shell .auth-public-links{margin-top:12px;padding-top:10px}.auth-shell .auth-public-links>a{font-size:13px;padding:9px;min-height:44px}.auth-shell .auth-security{margin-top:12px}}
+@media(prefers-reduced-motion:reduce){.auth-shell .auth-public-links>a{transition:none}}
