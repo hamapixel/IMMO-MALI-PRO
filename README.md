@@ -112,3 +112,18 @@ Un échec réseau ou de résolution ne signifie pas absence de vulnérabilités.
 Le tableau de bord filtre les dates par intervalles de timestamps (bornes en heure de Bamako) et compte les locataires distincts en retard, sans modifier les droits de visibilité. Le bénéfice de performance doit être mesuré sur des données représentatives ; aucune promesse de temps de réponse.
 
 Avant publication : configuration production sans DEBUG, secrets distincts et durables, TLS et proxy de confiance, vérification Django de déploiement, audit des images et dépendances, supervision de la file Celery et de l'âge des sauvegardes, stockage chiffré hors serveur et restauration de reprise complète. La configuration Compose locale ne doit pas être exposée publiquement. L'intégration du stockage externe dépend du fournisseur et des identifiants choisis. Ne pas supprimer les volumes de développement.
+
+## P19F-A — Vitrine commerciale
+
+Routes publiques : `/accueil` (présentation), `/tarifs` (offres publiées par le superadministrateur), `/annonces` (marketplace). La racine `/` reste réservée à l'application et à la reprise de session PWA. Les liens `/?inscription=agency`, `/?inscription=owner` et `/?inscription=client` ouvrent le formulaire existant avec le profil correspondant. Les paramètres non reconnus sont ignorés. Le backend reste responsable des permissions et de la validation des comptes. La vitrine ne crée pas de compte automatiquement et n'affiche aucun chiffre client fictif ; son aperçu est illustratif.
+
+Après récupération de la branche (les fichiers index.html et scripts/check-bundle.mjs sont copiés dans l'image) :
+```powershell
+docker compose up -d --build --no-deps --force-recreate --wait frontend
+docker compose exec frontend npm test -- --maxWorkers=1
+docker compose exec frontend npm run build
+docker compose exec frontend npm audit
+```
+Ouvrir http://localhost:8040/accueil et contrôler la navigation, les trois liens d'inscription, les thèmes et l'affichage sur téléphone, tablette et PC. Les tests de rendu DOM ne remplacent pas une validation visuelle. Les métadonnées HTML de base sont génériques ; l'indexation par route et les URL canoniques dépendront du domaine de production. Aucun changement de dépendance ni de schéma de base.
+
+Le déploiement de production (P19F-B) fera l'objet d'une validation distincte : serveur applicatif de production, frontend statique et proxy API même origine, paramètres HTTPS, secrets, sauvegarde hors serveur chiffrée, vérifications de sécurité et supervision. Ne pas utiliser le compose de développement comme configuration Internet publique.
