@@ -65,7 +65,7 @@ it('records a door with its own residential layout, bathroom and rent',async()=>
  render(<PropertyPanel org={org} tab="properties"/>);
  await screen.findByText('Résidence Diarra');
  fireEvent.click(screen.getByRole('button',{name:'Détails'}));
- fireEvent.click(await screen.findByRole('button',{name:'Ajouter',exact:true}));
+ fireEvent.click(await screen.findByRole('button',{name:'Ajouter'}));
  fireEvent.change(screen.getByLabelText('Nom du logement'),{target:{value:'Porte 05'}});
  fireEvent.click(screen.getByRole('button',{name:'2 chambres-salon'}));
  expect((screen.getByLabelText('Nombre de chambres') as HTMLInputElement).value).toBe('2');
@@ -114,7 +114,7 @@ describe('P19F property detail redesign',()=>{
   const dialog=await screen.findByRole('dialog',{name:'Détails du bien'});
   await within(dialog).findByRole('heading',{name:'Porte 01'});
   expect(within(dialog).queryByRole('button',{name:'Modifier'})).toBeNull();
-  expect(within(dialog).queryByRole('button',{name:'Ajouter',exact:true})).toBeNull();
+  expect(within(dialog).queryByRole('button',{name:'Ajouter'})).toBeNull();
   expect(within(dialog).queryByLabelText('Photo JPEG ou PNG (2 Mio maximum)')).toBeNull();
   expect(within(dialog).queryByRole('button',{name:'Retirer la photo 1'})).toBeNull();
   expect(propertyMutate).not.toHaveBeenCalled();
