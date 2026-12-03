@@ -132,3 +132,33 @@ def test_photo_private_and_audited(setup):
     assert c.delete(url).status_code==204
     assert c.get(url).status_code==404
     assert AuditLog.objects.filter(organization=org,action="property.photo_removed").exists()
+
+
+def test_residential_layout_per_door_and_legacy_compatibility(setup):
+    founder,org,other,_=setup
+    c=client(founder)
+    plan(org,max_properties=20)
+    p=create(c,org,name="Résidence Diarra")
+    url=base(org)+f"{p['id']}/units/"
+    configurations=[(1,0,"outside",15000),(1,0,"inside",25000),(1,1,"outside",35000),(1,1,"inside",45000),(2,1,"inside",75000)]
+    ids=[]
+    for index,(bedrooms,living_rooms,location,rent) in enumerate(configurations,1):
+        data={"name":f"Porte {index:02}","kind":"room","bedrooms":bedrooms,"living_rooms":living_rooms,"bathroom_location":location,"bathroom_access":"private","rent_xof":rent}
+        response=c.post(url,data,format="json")
+        assert response.status_code==201,response.json()
+        result=response.json()
+        assert all(result[k]==v for k,v in data.items())
+        ids.append(result["id"])
+    units=c.get(url).json()["items"]
+    assert len(units)==5
+    assert sum(u["rent_xof"] for u in units)==195000
+    assert c.patch(url+str(ids[0])+"/",{"bedrooms":-1},format="json").status_code==400
+    assert c.patch(url+str(ids[0])+"/",{"bathroom_location":"invalid"},format="json").status_code==400
+    assert client(other).patch(url+str(ids[0])+"/",{"bedrooms":3},format="json").status_code==404
+    legacy=c.post(url,{"name":"Ancienne porte","kind":"room"},format="json")
+    assert legacy.status_code==201
+    assert legacy.json()["bedrooms"] is None
+    assert legacy.json()["bathroom_location"]==""
+    individual=create(c,org,name="Villa",container=False,kind="villa",bedrooms=3,living_rooms=1,bathroom_location="inside")
+    assert individual["bedrooms"]==3
+    assert c.get(base(org)+str(individual["id"])+"/").json()["bathroom_location"]=="inside"
