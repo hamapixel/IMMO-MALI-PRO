@@ -84,3 +84,17 @@ it('keeps the applied market filters when closing the filter panel',async()=>{
  fireEvent.click(screen.getByRole('button',{name:'Filtres'}));
  expect((screen.getByLabelText('Prix minimum (FCFA)') as HTMLInputElement).value).toBe('100000');
 });
+
+it('separates detail description, conditions and contact with a non-duplicated location',async()=>{
+ window.history.replaceState({},'','/annonces/'+ref);
+ vi.mocked(publicGet).mockResolvedValue(item);
+ render(<MarketplacePage/>);
+ expect(await screen.findByRole('heading',{name:'Villa A'})).toBeTruthy();
+ expect(screen.getByText('ACI · Bamako',{exact:true})).toBeTruthy();
+ expect(screen.getByRole('heading',{name:'Description du bien'})).toBeTruthy();
+ expect(screen.getByRole('heading',{name:'Caractéristiques et conditions'})).toBeTruthy();
+ const contact=screen.getByRole('region',{name:'Contact de l’annonceur'});
+ expect(within(contact).getByRole('heading',{name:'Agence'})).toBeTruthy();
+ expect(within(contact).getByRole('link',{name:'Appeler'}).getAttribute('href')).toBe('tel:'+item.phone);
+ expect(within(contact).getByRole('link',{name:'WhatsApp'}).getAttribute('href')).toBe('https://wa.me/'+item.phone.slice(1));
+});
