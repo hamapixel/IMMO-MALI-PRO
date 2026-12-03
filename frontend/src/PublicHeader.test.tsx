@@ -7,7 +7,7 @@ afterEach(()=>{cleanup();localStorage.removeItem('immo-theme');document.document
 describe('public navigation',()=>{
  it.each(['home','pricing','market'] as const)('opens and closes the shared drawer on %s',active=>{
   render(<DeviceProvider><PublicHeader active={active}/></DeviceProvider>);
-  const burger=screen.getByRole('button',{name:'Ouvrir le menu'});
+  const burger=screen.getByLabelText('Ouvrir le menu');
   expect(burger.getAttribute('aria-expanded')).toBe('false');
   fireEvent.click(burger);
   const panel=screen.getByRole('dialog',{name:'Menu principal'});
@@ -25,7 +25,7 @@ describe('public navigation',()=>{
  it('toggles the theme without losing the open drawer',()=>{
   localStorage.setItem('immo-theme','light');
   render(<DeviceProvider><PublicHeader active="home"/></DeviceProvider>);
-  fireEvent.click(screen.getByRole('button',{name:'Ouvrir le menu'}));
+  fireEvent.click(screen.getByLabelText('Ouvrir le menu'));
   const panel=screen.getByRole('dialog',{name:'Menu principal'});
   fireEvent.click(within(panel).getByRole('button',{name:'Mode sombre'}));
   expect(document.documentElement.dataset.theme).toBe('dark');
