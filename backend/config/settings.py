@@ -72,6 +72,9 @@ if not DEBUG and (len(MFA_MASTER_KEY) < 50 or MFA_MASTER_KEY == SECRET_KEY):
     raise ImproperlyConfigured("Set a distinct, durable MFA_MASTER_KEY.")
 CSRF_COOKIE_HTTPONLY = True
 SESSION_COOKIE_AGE = 12 * 60 * 60
+# Fully authenticated workspace accounts have a fixed seven-day lifetime.
+WORKSPACE_SESSION_AGE = 7 * 24 * 60 * 60
+PLATFORM_SESSION_AGE = 12 * 60 * 60
 PASSWORD_RESET_TIMEOUT = 1800
 DATA_UPLOAD_MAX_MEMORY_SIZE = 16384
 PUBLIC_APP_URL = os.getenv("PUBLIC_APP_URL", "http://localhost:8040" if DEBUG else "")
