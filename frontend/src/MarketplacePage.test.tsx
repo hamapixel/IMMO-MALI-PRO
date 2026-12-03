@@ -98,3 +98,15 @@ it('separates detail description, conditions and contact with a non-duplicated l
  expect(within(contact).getByRole('link',{name:'Appeler'}).getAttribute('href')).toBe('tel:'+item.phone);
  expect(within(contact).getByRole('link',{name:'WhatsApp'}).getAttribute('href')).toBe('https://wa.me/'+item.phone.slice(1));
 });
+
+it('keeps mobile navigation accessible and hides pagination when there is only one page',async()=>{
+ vi.mocked(publicGet).mockResolvedValue(page([item]));
+ render(<MarketplacePage/>);
+ await screen.findByText('Villa A');
+ expect(screen.queryByRole('button',{name:'Page suivante'})).toBeNull();
+ const nav=screen.getByRole('navigation',{name:'Navigation annonces'});
+ expect(within(nav).getByRole('button',{name:'Accueil'}).getAttribute('aria-pressed')).toBe('true');
+ fireEvent.click(within(nav).getByRole('button',{name:'Recherche'}));
+ expect(within(nav).getByRole('button',{name:'Recherche'}).getAttribute('aria-pressed')).toBe('true');
+ expect(within(nav).getByRole('link',{name:'Mon espace'}).getAttribute('href')).toBe('/');
+});
