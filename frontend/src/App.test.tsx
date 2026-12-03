@@ -121,3 +121,52 @@ it('keeps the three public login destinations distinct and accessible',async()=>
   ['Voir les tarifs','/tarifs'],
  ]);
 });
+
+describe('P19F foreground and interrupted property entry',()=>{
+ const signedIn={state:'authenticated' as const,user:{id:1,name:'Démo',account_type:'agency' as const,mfa_enabled:true}};
+ const organization={id:'org',name:'Agence démo',kind:'agency' as const,is_owner:true,permissions:['property.view','property.create']};
+ async function startDraft(){
+  vi.mocked(getOrganizations).mockResolvedValue([organization]);
+  vi.mocked(propertyGet).mockImplementation(async path=>path.endsWith('context/')?{branches:[{id:1,name:'Siège',city:'Bamako',address:'',active:true,is_main:true}],owner:true}:{items:[],count:0,page:1,pages:1});
+  render(<App/>);
+  fireEvent.click(await screen.findByRole('button',{name:'Patrimoine immobilier'},{timeout:6000}));
+  const button=await screen.findByRole('button',{name:'Nouveau bien'},{timeout:6000});
+  await waitFor(()=>expect(button.hasAttribute('disabled')).toBe(false));
+  fireEvent.click(button);
+  fireEvent.change(screen.getByLabelText('Nom du bien'),{target:{value:'Résidence en cours'}});
+  fireEvent.change(screen.getByLabelText('Loyer mensuel (FCFA)'),{target:{value:'45000'}});
+ }
+ it('does not reload a property draft on rapid tab switching or a successful foreground session check',async()=>{
+  const clock=vi.spyOn(Date,'now').mockReturnValue(100000);
+  vi.mocked(session).mockResolvedValue(signedIn);
+  await startDraft();
+  await act(async()=>{window.dispatchEvent(new Event('focus'));window.dispatchEvent(new Event('pageshow'));document.dispatchEvent(new Event('visibilitychange'));});
+  expect(session).toHaveBeenCalledTimes(1);
+  clock.mockReturnValue(131000);
+  await act(async()=>{window.dispatchEvent(new Event('focus'));document.dispatchEvent(new Event('visibilitychange'));});
+  await waitFor(()=>expect(session).toHaveBeenCalledTimes(2));
+  expect((screen.getByLabelText('Nom du bien') as HTMLInputElement).value).toBe('Résidence en cours');
+  expect((screen.getByLabelText('Loyer mensuel (FCFA)') as HTMLInputElement).value).toBe('45000');
+  expect(propertyMutate).not.toHaveBeenCalled();
+ },15000);
+ it('hides private forms during a temporary failure and restores their values after a valid session check',async()=>{
+  vi.mocked(session).mockResolvedValueOnce(signedIn).mockRejectedValueOnce(new Error('temporary')).mockResolvedValue(signedIn);
+  await startDraft();
+  await act(async()=>window.dispatchEvent(new Event(SESSION_CHECK_EVENT)));
+  await screen.findByText('Serveur momentanément inaccessible');
+  expect(screen.queryByRole('textbox',{name:'Nom du bien'})).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'Réessayer'}));
+  await screen.findByRole('dialog',{name:'Nouveau bien'},{timeout:6000});
+  expect((screen.getByLabelText('Nom du bien') as HTMLInputElement).value).toBe('Résidence en cours');
+  expect((screen.getByLabelText('Loyer mensuel (FCFA)') as HTMLInputElement).value).toBe('45000');
+  expect(propertyMutate).not.toHaveBeenCalled();
+ },15000);
+ it('discards the draft when the server confirms session expiry',async()=>{
+  vi.mocked(session).mockResolvedValueOnce(signedIn).mockResolvedValue({state:'anonymous'});
+  await startDraft();
+  await act(async()=>window.dispatchEvent(new Event(SESSION_CHECK_EVENT)));
+  await screen.findByText('Votre session a expiré. Reconnectez-vous pour continuer.');
+  expect(screen.queryByLabelText('Nom du bien')).toBeNull();
+  expect(propertyMutate).not.toHaveBeenCalled();
+ },15000);
+});
