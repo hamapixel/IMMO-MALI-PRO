@@ -44,3 +44,25 @@ describe('P11 owner payouts',()=>{
   expect(screen.queryByRole('button',{name:'Imputer une dépense'})).toBeNull();
  });
 });
+
+
+describe('P19F compact landlord accounts',()=>{
+ it('keeps the actual balances visible and reveals secondary amounts and actions on demand',async()=>{
+  setup();render(<PayoutPanel org={org}/>);
+  const card=await screen.findByRole('article');
+  const available=within(card).getByText('Disponible après demandes en attente').parentElement!;
+  expect(available.querySelector('strong')?.textContent?.replace(/\s/g,'')).toBe('33250FCFA');
+  expect(within(card).getByRole('button',{name:'Détails et relevé'})).toBeTruthy();
+  expect(within(card).getByRole('button',{name:'Nouveau reversement'})).toBeTruthy();
+  const details=card.querySelector('details')!;
+  expect(details.open).toBe(false);
+  fireEvent.click(within(card).getByText('Autres soldes et opérations'));
+  expect(details.open).toBe(true);
+  expect(within(details).getByText('Dépenses imputées')).toBeTruthy();
+  expect(within(details).getByText('Déjà reversé')).toBeTruthy();
+  expect(within(details).getByText('Réservé')).toBeTruthy();
+  fireEvent.click(within(details).getByRole('button',{name:'Imputer une dépense'}));
+  expect(screen.getByRole('dialog',{name:'Imputer une dépense'})).toBeTruthy();
+  expect(payoutMutate).not.toHaveBeenCalled();
+ });
+});
