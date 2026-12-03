@@ -4,7 +4,7 @@ import {AppLoading,AppUnavailable} from './AppStatus';
 import {SESSION_CHECK_EVENT} from './sessionEvents';
 import {DeviceControls} from './DeviceControls';
 import {recordServerContact} from './device';
-import { ArrowLeft, Building2, Eye, EyeOff, LockKeyhole, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Building2, Eye, EyeOff, LockKeyhole, ShieldCheck, House, Tag, ChevronRight } from 'lucide-react';
 import { session, post, type AuthState, type AccountType } from './auth';
 
 type Page='login'|'signup'|'forgot'|'reset';
@@ -118,7 +118,11 @@ export default function AuthPage(){
        :page==='forgot'?<><h2>Mot de passe oublié</h2><p className="auth-sub">Saisissez l’adresse e-mail associée à votre compte.</p><label className="auth-field">Adresse e-mail<input type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)}/></label><button className="auth-primary" disabled={busy}>Envoyer un lien</button><button type="button" className="auth-link back" onClick={()=>navigate('login')}><ArrowLeft size={16}/> Retour</button></>
        :<><h2>Nouveau mot de passe</h2>{passwordField}<button className="auth-primary" disabled={busy}>Modifier le mot de passe</button></>}
      </form>}
-     <a className="auth-link" href="/accueil">Découvrir IMMO MALI PRO</a><a className="auth-link" href="/annonces">Consulter les annonces immobilières</a><a className="auth-link" href="/tarifs">Voir les tarifs</a><div className="auth-security"><LockKeyhole size={14}/> Connexion sécurisée · BTDIGIT</div>
+     <nav className="auth-public-links" aria-label="Découvrir nos services">
+      <a href="/accueil"><House size={17}/><span>Découvrir IMMO MALI PRO</span><ChevronRight size={15}/></a>
+      <a href="/annonces"><Building2 size={17}/><span>Consulter les annonces immobilières</span><ChevronRight size={15}/></a>
+      <a href="/tarifs"><Tag size={17}/><span>Voir les tarifs</span><ChevronRight size={15}/></a>
+     </nav><div className="auth-security"><LockKeyhole size={14}/> Connexion sécurisée · BTDIGIT</div>
     </div>
    </section>
  </main>;
