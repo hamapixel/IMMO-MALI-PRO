@@ -28,6 +28,10 @@ class UnitInput(serializers.Serializer):
     sale_xof=serializers.IntegerField(min_value=0,max_value=10**12,required=False)
     area_m2=serializers.IntegerField(min_value=1,max_value=100000000,allow_null=True,required=False)
     description=serializers.CharField(max_length=3000,allow_blank=True,required=False)
+    bedrooms=serializers.IntegerField(min_value=0,max_value=100,allow_null=True,required=False)
+    living_rooms=serializers.IntegerField(min_value=0,max_value=100,allow_null=True,required=False)
+    bathroom_location=serializers.ChoiceField(choices=Unit._meta.get_field('bathroom_location').choices,allow_blank=True,required=False)
+    bathroom_access=serializers.ChoiceField(choices=Unit._meta.get_field('bathroom_access').choices,allow_blank=True,required=False)
 
 class PropertyInput(UnitInput):
     branch_id=serializers.IntegerField(min_value=1)
@@ -87,7 +91,7 @@ def branch_data(b):
     return {"id":b.pk,"name":b.name,"city":b.city,"address":b.address,"is_main":b.is_main,"active":b.active}
 
 def unit_data(u):
-    return {"id":u.pk,"reference":str(u.reference),"name":u.name,"kind":u.kind,"status":u.status,"rent_xof":u.rent_xof,"sale_xof":u.sale_xof,"area_m2":u.area_m2,"description":u.description}
+    return {"id":u.pk,"reference":str(u.reference),"name":u.name,"kind":u.kind,"status":u.status,"rent_xof":u.rent_xof,"sale_xof":u.sale_xof,"area_m2":u.area_m2,"description":u.description,"bedrooms":u.bedrooms,"living_rooms":u.living_rooms,"bathroom_location":u.bathroom_location,"bathroom_access":u.bathroom_access}
 
 def property_data(p,detail=False):
     data={**unit_data(p),"branch":branch_data(p.branch),"region":p.region,"city":p.city,"commune":p.commune,"district":p.district,"landmark":p.landmark,"latitude":str(p.latitude) if p.latitude is not None else None,"longitude":str(p.longitude) if p.longitude is not None else None,"container":p.container,"unit_count":p.units.count(),"photos":list(p.photos.order_by("id").values_list("id",flat=True))}
