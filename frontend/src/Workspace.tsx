@@ -1,4 +1,4 @@
-import type {DashboardTab} from './DashboardPanel';
+import type {DashboardTab,DashboardIntent} from './DashboardPanel';
 import NotificationCenter from './NotificationCenter';
 import { Suspense, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { getOrganizations,getOrg,mutateOrg,type Organization,type Role,type Member,type Invitation,type Audit } from './organizations';
@@ -52,6 +52,8 @@ export default function Workspace({user,onLogout,onReauthenticate,busy,error,ini
  const [orgId,setOrgId]=useState(initialNavigation?.orgId??'');
  const [tab,setTab]=useState<Tab>(()=>initialNavigation&&Object.hasOwn(labels,initialNavigation.tab)?initialNavigation.tab as Tab:'home');
  const [loading,setLoading]=useState(true);
+ const [intent,setIntent]=useState<DashboardIntent|undefined>();
+ const [leaseTenant,setLeaseTenant]=useState<{id:number;name:string}|undefined>();
  const [pending,setPending]=useState(false);
  const [failure,setFailure]=useState('');
  const [message,setMessage]=useState('');
@@ -120,7 +122,8 @@ export default function Workspace({user,onLogout,onReauthenticate,busy,error,ini
   void load();return()=>controller.abort();
  },[org?.id,org?.is_owner,tab,revision]);
  function resetRole(){setEditing(null);setRoleName('');setPermissions([]);}
- function switchTab(next:Tab){setMobileMenu(false);setTab(next);setFailure('');setMessage('');setIssued('');resetRole();}
+ function switchTab(next:Tab,nextIntent?:DashboardIntent){setIntent(nextIntent);setLeaseTenant(undefined);setMobileMenu(false);setTab(next);setFailure('');setMessage('');setIssued('');resetRole();}
+ function openTenantLease(tenant:{id:number;name:string}){if(!nav.includes('leases')||!org?.permissions.includes('lease.create'))return;switchTab('leases','new');setLeaseTenant(tenant);}
  function changeOrg(id:string){setOrgId(id);switchTab('home');setRoles([]);setCatalog({});setMembers([]);setInvitations([]);setAudits([]);setInviteRoles([]);setMemberRoles({});}
  async function run(action:()=>Promise<void>){if(pending)return;setPending(true);setFailure('');setMessage('');try{await action();}catch(e){setFailure(e instanceof Error?e.message:'Opération impossible.');}finally{setPending(false);}}
  function saveRole(e:FormEvent){e.preventDefault();if(!org)return;void run(async()=>{await mutateOrg(org.id+'/roles/'+(editing===null?'':editing+'/'),{name:roleName,permissions},editing===null?'POST':'PATCH');resetRole();setMessage('Rôle enregistré.');setRevision(n=>n+1);});}
@@ -141,7 +144,7 @@ export default function Workspace({user,onLogout,onReauthenticate,busy,error,ini
   {(error||failure)&&<p className="auth-error" role="alert">{error||failure}</p>}{failure&&!org&&!admin&&<button type="button" className="workspace-button" onClick={()=>{setFailure('');setLoading(true);setRevision(n=>n+1);}}>Réessayer les accès</button>}{message&&<p className="auth-success" role="status">{message}</p>}
   {loading?<AppLoading label="Chargement de votre espace…"/>:<AppErrorBoundary key={orgId+'-'+tab}><Suspense fallback={<AppLoading label="Chargement de la rubrique…"/>}>
 
-   {tab==='home'&&!admin&&org&&<DashboardPanel key={org.id} org={org} allowed={nav.filter((x):x is DashboardTab=>['properties','tenants','leases','rents','cash','sales'].includes(x))} onNavigate={switchTab}/>}
+   {tab==='home'&&!admin&&org&&<DashboardPanel key={org.id} org={org} allowed={nav.filter((x):x is DashboardTab=>['landlords','properties','tenants','leases','rents','cash','sales'].includes(x))} onNavigate={switchTab}/>}
    {tab==='home'&&!admin&&<section className="workspace-card"><h2>{org?'Mon organisation':'Mon compte'}</h2><p className="workspace-muted">{org?(org.is_owner?'Vous êtes administrateur de cette organisation. Gérez vos collaborateurs quand vous le souhaitez.':'Accès collaborateur : vos droits sont définis par votre organisation.'):'Aucune organisation associée à ce compte.'}</p>{org&&<div className="dashboard-metrics"><article><ShieldCheck size={23}/><strong>{org.permissions.length}</strong><span>Permissions disponibles</span></article><article><Building2 size={23}/><strong>{orgs.length}</strong><span>Organisations accessibles</span></article><article><Users size={23}/><strong>{org.is_owner?'Directeur':'Employé'}</strong><span>Votre accès</span></article></div>}<button className="workspace-button mt-3" onClick={()=>{setLoading(true);setRevision(n=>n+1);}}>Actualiser mes accès</button></section>}
    {org?.is_owner&&tab==='roles'&&<div className="workspace-grid"><section className="workspace-card"><h2>{editing===null?'Créer un rôle':'Modifier un rôle'}</h2><form onSubmit={saveRole}><label className="auth-field">Nom du rôle<input value={roleName} onChange={e=>setRoleName(e.target.value)} maxLength={80} required/></label><div className="workspace-permissions">{Object.entries(catalog).map(([code,label])=><label className="workspace-check" key={code}><input type="checkbox" checked={permissions.includes(code)} onChange={()=>setPermissions(p=>toggle(p,code))}/>{label}</label>)}</div><button className="auth-primary" disabled={pending}>Enregistrer le rôle</button>{editing!==null&&<button type="button" className="workspace-button" onClick={resetRole}>Annuler</button>}</form></section><section className="workspace-card"><h2>Rôles disponibles</h2><FilteredList items={roles} searchText={r=>r.name} label="un rôle" renderItem={r=><article className="workspace-item" key={r.id}><h3>{r.name}</h3><p className="workspace-muted">{r.permissions.length} permissions</p><button className="workspace-button mt-2" onClick={()=>{setEditing(r.id);setRoleName(r.name);setPermissions(r.permissions);}} disabled={pending}>Modifier</button></article>}/></section></div>}
    {org?.is_owner&&tab==='staff'&&<section className="workspace-card"><h2>Personnel</h2><p className="workspace-muted">Le directeur peut gérer son activité sans recruter de collaborateurs.</p><button className="workspace-button mt-3" onClick={()=>switchTab('invitations')}>Inviter un employé</button><FilteredList items={members} searchText={m=>m.name+' '+m.email} label="un collaborateur" renderItem={m=><article className="workspace-item" key={m.id}><h3>{m.name}</h3><p className="workspace-muted">{m.email}</p><span className="workspace-pill">{m.is_owner?'Administrateur':m.active?'Actif':'Suspendu'}</span>{!m.is_owner&&<><RoleChecks roles={roles} value={memberRoles[m.id]??m.role_ids} onChange={v=>setMemberRoles(old=>({...old,[m.id]:v}))}/><div className="workspace-inline"><button className="workspace-button" disabled={pending} onClick={()=>saveMember(m,m.active)}>Enregistrer les rôles</button><button className="workspace-button" disabled={pending} onClick={()=>saveMember(m,!m.active)}>{m.active?'Suspendre':'Réactiver'}</button></div></>}</article>}/></section>}
@@ -152,10 +155,10 @@ export default function Workspace({user,onLogout,onReauthenticate,busy,error,ini
    {admin&&tab!=='sync'&&tab!=='moderation'&&<PlatformPanel tab={tab as AdminTab} onPasswordChanged={()=>location.reload()} onProfileUpdated={()=>location.reload()}/>}
    {org?.is_owner&&!admin&&tab==='dossier'&&<DossierPanel key={org.id} orgId={org.id}/>}
    {org?.is_owner&&!admin&&tab==='my-plan'&&<MyPlanPanel key={org.id} orgId={org.id}/>}
-   {org&&!admin&&(tab==='properties'||tab==='branches')&&<PropertyPanel key={org.id+'-'+tab} org={org} tab={tab}/>}
-   {org&&!admin&&(tab==='landlords'||tab==='tenants'||tab==='mandates'||tab==='buyers'||tab==='sellers')&&<ClientPanel key={org.id+'-'+tab} org={org} tab={tab}/>}
-   {org&&!admin&&tab==='leases'&&<LeasePanel key={org.id} org={org}/>}
-   {org&&!admin&&tab==='rents'&&<RentPanel key={org.id} org={org}/>}
+   {org&&!admin&&(tab==='properties'||tab==='branches')&&<PropertyPanel key={org.id+'-'+tab} org={org} tab={tab} initialCreate={intent==='new'}/>}
+   {org&&!admin&&(tab==='landlords'||tab==='tenants'||tab==='mandates'||tab==='buyers'||tab==='sellers')&&<ClientPanel key={org.id+'-'+tab} org={org} tab={tab} initialCreate={intent==='new'} onCreateLease={nav.includes('leases')&&org.permissions.includes('lease.create')?openTenantLease:undefined}/>}
+   {org&&!admin&&tab==='leases'&&<LeasePanel key={org.id} org={org} initialCreate={intent==='new'} initialTenant={leaseTenant}/>}
+   {org&&!admin&&tab==='rents'&&<RentPanel key={org.id} org={org} initialFilter={intent==='collect'?'remaining':intent==='late'?'late':undefined}/>}
    {org&&!admin&&tab==='cash'&&<CashPanel key={org.id} org={org}/>}
    {org&&!admin&&tab==='payouts'&&<PayoutPanel key={org.id} org={org}/>}
    {org&&!admin&&tab==='land'&&<LandPanel key={org.id} org={org}/>}
