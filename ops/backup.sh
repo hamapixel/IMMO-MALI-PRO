@@ -89,6 +89,8 @@ SELECT 'Property photos: ' || count(*) FROM properties_photo;
 SELECT 'Client documents: ' || count(*) FROM clients_clientdocument;
 SELECT 'Listing photos: ' || count(*) FROM marketplace_listingphoto;
 SELECT 'Administrative documents: ' || count(*) FROM platformops_evidence;
+SELECT 'Land documents: ' || count(*) FROM land_landdocument;
+SELECT 'Maintenance documents: ' || count(*) FROM operations_evidence;
 SQL
     echo "Isolated restore completed: $id"
 )
