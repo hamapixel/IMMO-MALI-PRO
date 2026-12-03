@@ -173,3 +173,26 @@ def test_workspace_session_survives_two_days_but_has_fixed_expiry():
         assert c.session.get_expiry_date()==expiry
     with patch("django.utils.timezone.now",return_value=now+timedelta(days=8)):
         assert c.get(BASE+"session/").json()["state"]=="anonymous"
+
+
+def test_workspace_cookies_are_isolated_from_other_localhost_apps(settings):
+    c=Client(enforce_csrf_checks=True)
+    assert settings.SESSION_COOKIE_NAME=="immo_mali_sessionid"
+    assert settings.CSRF_COOKIE_NAME=="immo_mali_csrftoken"
+    csrf=c.get(BASE+"csrf/").json()["csrfToken"]
+    assert c.post(BASE+"register/",data=json.dumps({"name":"Démo","phone":"70000001","account_type":"client","password":PASSWORD}),content_type="application/json",HTTP_X_CSRFTOKEN=csrf).status_code==201
+    response=c.post(BASE+"login/",data=json.dumps({"identity":"70000001","password":PASSWORD}),content_type="application/json",HTTP_X_CSRFTOKEN=csrf)
+    assert response.json()["state"]=="authenticated"
+    immo_cookie=c.cookies[settings.SESSION_COOKIE_NAME].value
+    # Browser cookies are shared across ports; a different Django project can
+    # write its default cookies without altering our application's cookies.
+    c.cookies["sessionid"]="foreign-session-not-owned-by-immo"
+    c.cookies["csrftoken"]="x"*32
+    for _ in range(3):
+        assert c.get(BASE+"session/").json()["state"]=="authenticated"
+        assert c.cookies[settings.SESSION_COOKIE_NAME].value==immo_cookie
+    csrf=c.get(BASE+"csrf/").json()["csrfToken"]
+    assert c.post(BASE+"logout/",data="{}",content_type="application/json",HTTP_X_CSRFTOKEN=csrf).json()["state"]=="anonymous"
+    assert c.cookies["sessionid"].value=="foreign-session-not-owned-by-immo"
+    assert c.cookies["csrftoken"].value=="x"*32
+    assert c.get(BASE+"session/").json()["state"]=="anonymous"
