@@ -25,3 +25,15 @@ it('reports a temporary error without forcing a session check',async()=>{
   expect(check).not.toHaveBeenCalled();
  }finally{window.removeEventListener('immo:verify-session',check);}
 });
+
+it('opens creation and collection shortcuts only for authorized actions',async()=>{
+ vi.spyOn(globalThis,'fetch').mockResolvedValue(new Response(JSON.stringify(data),{status:200}));
+ const onNavigate=vi.fn();
+ render(<DashboardPanel org={{...org,permissions:['property.view','property.create','rent.collect']}} allowed={['properties','rents','tenants']} onNavigate={onNavigate}/>);
+ fireEvent.click(screen.getByRole('button',{name:'Nouveau bien'}));
+ expect(onNavigate).toHaveBeenCalledWith('properties','new');
+ expect(screen.queryByRole('button',{name:'Nouveau locataire'})).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'Enregistrer un règlement'}));
+ expect(onNavigate).toHaveBeenCalledWith('rents','collect');
+ await screen.findByText('Biens et logements');
+});
