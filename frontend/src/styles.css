@@ -339,3 +339,12 @@ body{background:var(--canvas);color:var(--text)}.auth-panel,.workspace-card,.wor
  .portal-header-actions,.portal-header-actions .device-controls{gap:3px}
  .portal-header-actions :is(.icon-button,.install-button){flex-basis:34px;width:34px;min-width:34px}
 }
+
+/* P19B: one-click creation, explicit saved-state handoff, no overflow. */
+.dashboard-quick .dashboard-create-actions{grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));margin-bottom:12px}
+.dashboard-create-actions .property-primary{justify-content:flex-start}
+.quick-client-success{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;min-width:0;border-color:var(--accent)}
+.quick-client-success p{display:flex;gap:8px;align-items:center;flex:1 1 200px;margin:0;color:var(--text);min-width:0;overflow-wrap:anywhere}
+.quick-client-success p svg{flex:none;color:var(--accent)}
+.quick-client-success :is(button,a){display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:480px){.quick-client-success :is(button,a){flex:1 1 100%}.dashboard-quick .dashboard-create-actions{grid-template-columns:minmax(0,1fr)}}
