@@ -81,3 +81,34 @@ docker compose --profile backup cp backup:/backups/ID "$destination"
 Le service backup doit être démarré pour cet export. Vérifier SHA-256 après transfert. La destination doit être protégée ; cet exemple ne chiffre pas automatiquement le dossier. Une politique hors serveur chiffrée, un compte de sauvegarde dédié, des alertes opérationnelles et un exercice de reprise complet seront nécessaires avant production. Un volume local ne protège pas d'une panne ou compromission du serveur. Ne jamais utiliser `docker compose down -v` ni `docker volume prune` sans vérifier les volumes concernés.
 
 En cas de sinistre : conserver l'original, vérifier l'archive et restaurer d'abord sur une instance isolée ; vérifier les secrets, la version du code, les accès, les documents et les soldes. La remise en service exige une procédure explicitement autorisée (invalidation des sessions et notifications en attente notamment). Aucun mécanisme de remplacement automatique de la base active n'est fourni.
+
+## P19E — Sécurité et ressources
+
+Le worker Celery utilise deux processus enfants par défaut (configurable avec `CELERY_WORKER_CONCURRENCY`), précharge une tâche par enfant et recycle ses enfants après 100 tâches ou au-delà de 256000 Kio de RSS après une tâche. Ce seuil n'est pas une limite dure de mémoire. Adapter la concurrence et mesurer la latence des tâches sur le futur VPS. L'arrêt gracieux dispose de 60 secondes ; une interruption de tâche longue reste possible. Le backend, le worker et le scheduler abandonnent les capacités Linux et interdisent l'acquisition de nouveaux privilèges. PostgreSQL et le service de restauration ne sont pas modifiés.
+
+Les limites de connexion conservent leurs seuils précédents, avec un compteur Redis atomique, une fenêtre bornée et sans allocation d'une nouvelle clé d'identité lorsque l'adresse IP est bloquée. Redis indisponible entraîne un refus. L'adresse du pair réseau reste la seule source de confiance : derrière un proxy, plusieurs utilisateurs peuvent partager le compteur d'adresse. Le reverse proxy de production doit appliquer une limitation par client vérifié ; ne jamais faire confiance aux en-têtes X-Forwarded-For envoyés directement par le navigateur. Aucune modification des rôles, MFA ou durées de session.
+
+Validation locale :
+```powershell
+docker compose --profile backup config --quiet
+docker compose up -d --wait backend worker scheduler
+docker compose exec backend python manage.py check
+docker compose exec backend python manage.py makemigrations --check --dry-run
+docker compose exec backend pytest -q
+docker compose exec backend python -m pip check
+docker compose exec worker celery -A config inspect stats --timeout=10
+docker stats --no-stream
+docker compose exec frontend npm test -- --maxWorkers=1
+docker compose exec frontend npm run build
+docker compose exec frontend npm audit
+```
+
+L'audit Python peut être exécuté dans un conteneur jetable, sans installer de dépendance dans l'image applicative (accès réseau requis) :
+```powershell
+docker compose run --rm --no-deps backend sh -c "python -m venv /tmp/audit && /tmp/audit/bin/pip install pip-audit && /tmp/audit/bin/pip-audit -r requirements.lock.txt --no-deps"
+```
+Un échec réseau ou de résolution ne signifie pas absence de vulnérabilités. Les résultats doivent être examinés avant toute mise à niveau de versions.
+
+Le tableau de bord filtre les dates par intervalles de timestamps (bornes en heure de Bamako) et compte les locataires distincts en retard, sans modifier les droits de visibilité. Le bénéfice de performance doit être mesuré sur des données représentatives ; aucune promesse de temps de réponse.
+
+Avant publication : configuration production sans DEBUG, secrets distincts et durables, TLS et proxy de confiance, vérification Django de déploiement, audit des images et dépendances, supervision de la file Celery et de l'âge des sauvegardes, stockage chiffré hors serveur et restauration de reprise complète. La configuration Compose locale ne doit pas être exposée publiquement. L'intégration du stockage externe dépend du fournisseur et des identifiants choisis. Ne pas supprimer les volumes de développement.
