@@ -107,3 +107,15 @@ describe('P11 session recovery',()=>{
   expect(screen.queryByText('Vous êtes hors connexion')).toBeNull();
  });
 });
+
+it('keeps the three public login destinations distinct and accessible',async()=>{
+ vi.mocked(session).mockResolvedValue({state:'anonymous'});
+ render(<App/>);
+ const nav=await screen.findByRole('navigation',{name:'Découvrir nos services'});
+ const links=Array.from(nav.querySelectorAll('a'));
+ expect(links.map(a=>[a.textContent,a.getAttribute('href')])).toEqual([
+  ['Découvrir IMMO MALI PRO','/accueil'],
+  ['Consulter les annonces immobilières','/annonces'],
+  ['Voir les tarifs','/tarifs'],
+ ]);
+});
