@@ -472,3 +472,24 @@ body{background:var(--canvas);color:var(--text)}.auth-panel,.workspace-card,.wor
 .audit-reference{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
 @media(max-width:720px){.professional-profile-grid{grid-template-columns:minmax(0,1fr);gap:12px}.professional-profile-card{padding:16px}.professional-profile-hero{gap:12px}.professional-profile-hero>.profile-avatar.large{width:62px;height:62px;font-size:22px}.audit-panel .audit-entry{grid-template-columns:38px minmax(0,1fr);gap:8px 12px}.audit-entry>.audit-symbol{width:38px;height:38px;align-self:start}.audit-entry time{grid-column:2}.audit-panel-head>.workspace-pill{white-space:normal}}
 @media(prefers-reduced-motion:reduce){.professional-profile-link{transition:none}}
+
+/* Residential configuration: compact presets, editable fields and independent doors. */
+.property-page .estate-residential{display:grid;gap:12px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--canvas)}
+.property-page .estate-residential .estate-subheading{margin:0;font-weight:750}
+.property-page .estate-residential>p{margin:0;font-size:12px;line-height:1.5}
+.property-page .estate-layout-presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.property-page .estate-layout-presets button{min-height:42px;white-space:normal;line-height:1.35;text-align:center;justify-content:center;padding:8px;overflow-wrap:anywhere}
+.property-page .estate-layout-presets button[aria-pressed=true]{background:var(--soft);border-color:var(--accent);color:var(--brand)}
+.property-page .estate-residential :is(input,select),.property-page .estate-form textarea{width:100%;min-height:44px;user-select:text}
+.property-page .estate-form textarea{min-height:105px;resize:vertical}
+.property-page .estate-units-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:12px}
+.property-page .estate-units-grid>.workspace-item{display:grid;gap:9px;padding:15px;border-radius:14px;align-content:start;min-width:0}
+.property-page .estate-unit-heading{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.property-page .estate-unit-heading>div{flex:1;min-width:0}
+.property-page .estate-unit-heading h3{margin:0;font-size:16px;overflow-wrap:anywhere}
+.property-page .estate-unit-heading p{margin:3px 0 0}
+.property-page .estate-unit-summary{font-size:14px;font-weight:650;line-height:1.5;overflow-wrap:anywhere;color:var(--brand)}
+.property-page .estate-unit-description{font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.property-page .estate-units-grid .property-price{font-size:19px;color:var(--brand)}
+.property-page .estate-units-grid .property-ref{overflow-wrap:anywhere}
+@media(max-width:480px){.property-page .estate-residential{padding:10px}.property-page .estate-residential .estate-field-grid{grid-template-columns:minmax(0,1fr)}.property-page .estate-layout-presets button{font-size:12px}.property-page .estate-units-grid{grid-template-columns:minmax(0,1fr)}}
