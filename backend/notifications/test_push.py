@@ -51,3 +51,35 @@ def test_dispatch_deduplicates_and_skips_expired(setup,monkeypatch):
     push.dispatch()
     assert calls==[d.pk]
     assert not PushDevice.objects.exists()
+
+
+def test_real_encryption_transport_without_network(settings,monkeypatch):
+    import json
+    import requests
+    from types import SimpleNamespace
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives.serialization import Encoding,PublicFormat
+    from cryptography.hazmat.primitives import serialization
+    vapid=ec.generate_private_key(ec.SECP256R1())
+    receiver=ec.generate_private_key(ec.SECP256R1())
+    settings.WEB_PUSH_PRIVATE_KEY=b64(vapid.private_numbers().private_value.to_bytes(32,"big"))
+    settings.WEB_PUSH_PUBLIC_KEY=b64(vapid.public_key().public_bytes(Encoding.X962,PublicFormat.UncompressedPoint))
+    settings.WEB_PUSH_SUBJECT="mailto:contact@example.com"
+    settings.WEB_PUSH_ENABLED=True
+    device=SimpleNamespace(endpoint=PAYLOAD["endpoint"],p256dh=b64(receiver.public_key().public_bytes(Encoding.X962,PublicFormat.UncompressedPoint)),auth=b64(b"x"*16))
+    calls=[]
+    def fake_request(self,method,url,**kwargs):
+        calls.append((method,url,kwargs))
+        response=requests.Response()
+        response.status_code=201
+        response._content=b""
+        return response
+    monkeypatch.setattr(requests.Session,"request",fake_request)
+    assert push.enabled()
+    assert push.deliver(device)=="sent"
+    assert len(calls)==1
+    method,url,kwargs=calls[0]
+    assert method.upper()=="POST" and url==device.endpoint
+    assert kwargs["allow_redirects"] is False
+    assert kwargs["headers"]["content-encoding"]=="aes128gcm"
+    assert b"immo-notice" not in kwargs["data"]
