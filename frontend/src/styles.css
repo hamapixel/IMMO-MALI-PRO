@@ -577,3 +577,35 @@ body{background:var(--canvas);color:var(--text)}.auth-panel,.workspace-card,.wor
 @media(max-width:760px){.estate-overview-columns{grid-template-columns:minmax(0,1fr)}.estate-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.estate-detail-block{padding:14px}.estate-overview-stat{padding:12px}.estate-doors-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:480px){.property-page .estate-detail{gap:12px}.property-page .estate-detail-hero{padding:16px;gap:14px}.estate-hero-actions{width:100%}.estate-hero-actions button{flex:1 1 120px}.estate-overview-grid{gap:8px}.estate-overview-stat{padding:10px;align-items:flex-start;gap:7px}.estate-overview-stat svg{width:17px;height:17px}.estate-detail-block,.estate-door-card{padding:12px}.estate-door-top{gap:8px}.estate-doors-heading{gap:8px}.estate-doors-heading .property-primary{width:100%}.estate-gallery-tile:only-child{max-height:190px}.estate-door-price strong{font-size:20px}}
 @media(prefers-reduced-motion:reduce){.estate-door-card{transition:none;animation:none}}
+
+/* P19F: dense rent cards; financial actions and totals remain separate. */
+.rent-page .rent-compact-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px;align-items:start}
+.rent-page .rent-compact-card{display:grid;gap:10px;min-width:0;padding:13px;margin:0;align-content:start;border-radius:14px;min-height:0}
+.rent-compact-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap;min-width:0}
+.rent-compact-head .client-avatar{width:36px;height:36px;flex:0 0 36px}
+.rent-compact-identity{flex:1 1 105px;min-width:0}
+.rent-page .rent-compact-identity h3{font-size:14px;line-height:1.35;margin:0;overflow-wrap:anywhere}
+.rent-page .rent-compact-identity p{font-size:12px;margin:3px 0 0;line-height:1.4;min-height:0}
+.rent-compact-head .client-badge{max-width:100%;white-space:normal}
+.rent-page .rent-compact-date{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0;font-size:12px;line-height:1.4;min-height:0}
+.rent-compact-date svg{flex:none}
+.rent-compact-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.rent-compact-metrics>div,.rent-compact-advance>div{display:grid;gap:4px;align-content:start;min-width:0;padding:8px;border-radius:9px;background:var(--canvas)}
+.rent-compact-metrics small,.rent-compact-advance small{font-size:11px;line-height:1.3;color:var(--muted);overflow-wrap:anywhere}
+.rent-compact-metrics strong,.rent-compact-advance strong{font-size:13px;font-weight:750;line-height:1.4;color:var(--brand);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.rent-compact-metrics .rent-compact-focus{background:var(--soft)}
+.rent-compact-advance{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.rent-compact-advance>div{border:1px solid var(--line);background:var(--surface)}
+.rent-page .rent-compact-advance p{grid-column:1/-1;margin:0;font-size:11px;color:var(--muted);line-height:1.45}
+.rent-compact-account{display:grid;gap:6px;min-width:0}
+.rent-compact-account h4{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--brand);margin:0}
+.rent-compact-account h4 svg{color:var(--accent);flex:none}
+.rent-compact-actions{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.rent-page .rent-compact-actions :is(button,a){flex:1 1 120px;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:8px;font-size:12px;line-height:1.4;white-space:normal;overflow-wrap:anywhere;text-align:center;margin:0;min-width:0}
+.rent-compact-actions svg{flex:none}
+.rent-compact-more{border-top:1px solid var(--line);padding-top:5px;min-width:0}
+.rent-compact-more summary{cursor:pointer;color:var(--brand);font-weight:650;font-size:12px;line-height:1.4;padding:7px 0;overflow-wrap:anywhere}
+.rent-compact-more[open] .rent-compact-metrics{margin:5px 0 8px}
+.rent-compact-more summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:760px){.rent-page .rent-compact-grid{grid-template-columns:minmax(0,1fr);gap:10px}.rent-page .rent-compact-actions :is(button,a){min-height:44px}}
+@media(max-width:360px){.rent-page .rent-compact-card{padding:10px;gap:8px}.rent-compact-metrics>div{padding:6px}.rent-compact-metrics strong{font-size:12px}}
