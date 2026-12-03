@@ -1,5 +1,5 @@
 import {ArrowRight, Building2, House, Wallet, FileText, MapPin, ShieldCheck, Users, ChartNoAxesCombined, Smartphone, Check, Globe} from 'lucide-react';
-import {DeviceControls} from './DeviceControls';
+import PublicHeader from './PublicHeader';
 import './landing.css';
 
 const features=[
@@ -13,11 +13,7 @@ const features=[
 export default function LandingPage(){
  return <div className="commercial-page">
   <a className="commercial-skip" href="#commercial-main">Aller au contenu</a>
-  <header className="commercial-header"><div className="commercial-header-inner">
-   <a href="/accueil" className="commercial-brand"><img src="/logo.svg" width="44" height="44" alt=""/><span><strong>IMMO MALI PRO</strong><small>Une solution BTDIGIT</small></span></a>
-   <nav aria-label="Navigation commerciale"><a href="#fonctionnalites">Fonctionnalités</a><a href="/tarifs">Tarifs</a><a href="/annonces">Annonces</a></nav>
-   <div className="commercial-header-actions"><DeviceControls compact/><a className="commercial-button commercial-button-outline" href="/">Mon espace</a></div>
-  </div></header>
+  <PublicHeader active="home"/>
   <main id="commercial-main" className="commercial-main">
    <section className="commercial-hero">
     <div className="commercial-intro"><span className="commercial-eyebrow"><MapPin size={15}/> L'immobilier au Mali</span>
