@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Activity, useEffect, useRef, useState, type FormEvent } from 'react';
+import DocumentPreview from './DocumentPreview';
 import Workspace,{type WorkspaceNavigation} from './Workspace';
 import {AppLoading,AppUnavailable} from './AppStatus';
 import {SESSION_CHECK_EVENT} from './sessionEvents';
@@ -18,6 +19,7 @@ export default function AuthPage(){
  const [unavailable,setUnavailable]=useState(false);
  const stateRef=useRef<AuthState>({state:'anonymous'});
  const blockedRef=useRef(true);
+ const verifiedAt=useRef(0);
  const navigationRef=useRef<WorkspaceNavigation|undefined>(undefined);
  const busyRef=useRef(false);
  const probeRef=useRef<(blocking?:boolean)=>void>(()=>{});
@@ -54,27 +56,34 @@ export default function AuthPage(){
          setPage('login');setError('');
          setMessage(s.state==='authenticated'?'Le compte actif a changé.':'Votre session a expiré. Reconnectez-vous pour continuer.');
        }
-       stateRef.current=s;blockedRef.current=false;
-       setState(s);setUnavailable(false);setLoading(false);void recordServerContact();
+       stateRef.current=s;blockedRef.current=false;verifiedAt.current=Date.now();
+       // A successful background probe of the same account should not reset the UI.
+       if(previous.state!=='authenticated'||s.state!=='authenticated'||previous.user.id!==s.user.id||previous.user.name!==s.user.name||previous.user.account_type!==s.user.account_type||previous.user.mfa_enabled!==s.user.mfa_enabled)setState(s);
+       setUnavailable(false);setLoading(false);void recordServerContact();
      }).catch(()=>{if(!alive||controller.signal.aborted||pending!==controller)return;cancel();failed();});
    };
    const recheck=()=>{if(stateRef.current.state==='authenticated'||blockedRef.current)verify();};
-   const visible=()=>{if(document.visibilityState==='visible')recheck();};
+   // focus, visibilitychange and pageshow may arrive together on mobile.
+   // Only routine foreground checks are coalesced; explicit API denials and
+   // network recovery still verify immediately.
+   const foreground=()=>{if(blockedRef.current||Date.now()-verifiedAt.current>=30000)recheck();};
+   const visible=()=>{if(document.visibilityState==='visible')foreground();};
+   const pageShown=(event:PageTransitionEvent)=>{if(event.persisted)recheck();else foreground();};
    const networkLost=()=>{if(stateRef.current.state==='authenticated'||blockedRef.current){cancel();verify();}};
    const networkBack=()=>{if(blockedRef.current){cancel();verify();}else recheck();};
    probeRef.current=verify;cancelRef.current=cancel;
    verify(true);
-   window.addEventListener('focus',recheck);
-   window.addEventListener('pageshow',recheck);
+   window.addEventListener('focus',foreground);
+   window.addEventListener('pageshow',pageShown);
    window.addEventListener('online',networkBack);
    window.addEventListener('offline',networkLost);
    window.addEventListener(SESSION_CHECK_EVENT,recheck);
    document.addEventListener('visibilitychange',visible);
    const interval=setInterval(()=>{if(document.visibilityState!=='hidden')recheck();},60000);
-   return()=>{alive=false;cancel();clearInterval(interval);window.removeEventListener('focus',recheck);window.removeEventListener('pageshow',recheck);window.removeEventListener('online',networkBack);window.removeEventListener('offline',networkLost);window.removeEventListener(SESSION_CHECK_EVENT,recheck);document.removeEventListener('visibilitychange',visible);};
+   return()=>{alive=false;cancel();clearInterval(interval);window.removeEventListener('focus',foreground);window.removeEventListener('pageshow',pageShown);window.removeEventListener('online',networkBack);window.removeEventListener('offline',networkLost);window.removeEventListener(SESSION_CHECK_EVENT,recheck);document.removeEventListener('visibilitychange',visible);};
  },[]);
  function navigate(next:Page){setPage(next);setError('');setMessage('');setPassword('');setVisible(false);setCode('');setRecovery(false);}
- function accept(s:AuthState){cancelRef.current();navigationRef.current=undefined;stateRef.current=s;blockedRef.current=false;setUnavailable(false);setLoading(false);setState(s);setPassword('');setCode('');setRecovery(false);if(s.state==='authenticated')setCodes(s.recovery_codes??[]);}
+ function accept(s:AuthState){cancelRef.current();navigationRef.current=undefined;stateRef.current=s;blockedRef.current=false;verifiedAt.current=Date.now();setUnavailable(false);setLoading(false);setState(s);setPassword('');setCode('');setRecovery(false);if(s.state==='authenticated')setCodes(s.recovery_codes??[]);}
  async function run(action:()=>Promise<void>){if(busyRef.current)return;busyRef.current=true;cancelRef.current();setBusy(true);setError('');setMessage('');try{await action();}catch(e){setError(e instanceof Error?e.message:'Opération impossible.');}finally{busyRef.current=false;setBusy(false);}}
  function submit(e:FormEvent){e.preventDefault();void run(async()=>{
    if(state.state==='enroll'||state.state==='mfa'){accept(await post<AuthState>('mfa/verify/',{code,recovery}));return;}
@@ -91,11 +100,15 @@ export default function AuthPage(){
  function signOut(){void run(async()=>{accept(await post<AuthState>('logout/',{}));setCodes([]);navigate('login');});}
  const passwordField=<label className="auth-field">Mot de passe<div className="password-wrap"><input type={visible?'text':'password'} required value={password} onChange={e=>setPassword(e.target.value)} autoComplete={page==='login'?'current-password':'new-password'} minLength={page==='login'?1:12} maxLength={128}/><button type="button" className="eye" aria-label={visible?'Masquer le mot de passe':'Afficher le mot de passe'} onClick={()=>setVisible(v=>!v)}>{visible?<EyeOff size={19}/>:<Eye size={19}/>}</button></div></label>;
  if(loading)return <AppLoading full label="Vérification de votre session…"/>;
- if(unavailable)return <AppUnavailable title="Serveur momentanément inaccessible" description="Votre session n’a pas été déclarée expirée. Vérifiez la connexion ou le serveur, puis réessayez. Aucune opération n’est renvoyée automatiquement." onRetry={()=>probeRef.current()}/>;
+ const recoveryScreen=<AppUnavailable title="Serveur momentanément inaccessible" description={state.state==='authenticated'?'Votre espace est temporairement verrouillé. Réessayez pour reprendre votre saisie si votre session est toujours valide. Aucune opération n’est renvoyée automatiquement.':'Votre session n’a pas été déclarée expirée. Vérifiez la connexion ou le serveur, puis réessayez. Aucune opération n’est renvoyée automatiquement.'} onRetry={()=>probeRef.current()}/>;
  const challenge=state.state==='mfa'||state.state==='enroll';
  if(!loading&&state.state==='authenticated'&&page!=='reset'&&codes.length===0){
-   return <Workspace key={state.user.id} initialNavigation={navigationRef.current} onNavigationChange={v=>{navigationRef.current=v;}} user={state.user} onLogout={signOut} busy={busy} error={error} onReauthenticate={()=>{setCodes([]);accept({state:'anonymous'});navigate('login');setMessage('Invitation acceptée. Reconnectez-vous pour activer votre accès professionnel.');}}/>;
+   // Activity hides the private view and suspends effects (including native
+   // dialogs) without destroying in-memory form state on a transient failure.
+   // Confirmed logout/expiry/account change still destroys the workspace.
+   return <><Activity key={state.user.id+'-'+state.user.account_type} mode={unavailable?'hidden':'visible'}><DocumentPreview><Workspace initialNavigation={navigationRef.current} onNavigationChange={v=>{navigationRef.current=v;}} user={state.user} onLogout={signOut} busy={busy} error={error} onReauthenticate={()=>{setCodes([]);accept({state:'anonymous'});navigate('login');setMessage('Invitation acceptée. Reconnectez-vous pour activer votre accès professionnel.');}}/></DocumentPreview></Activity>{unavailable&&recoveryScreen}</>;
  }
+ if(unavailable)return recoveryScreen;
  return <main className="auth-shell"><div className="auth-device"><DeviceControls/></div>
    <section className="auth-panel">
     <aside className="auth-visual"><img src="/logo.svg" width="72" height="72" alt=""/><p className="auth-kicker">UNE SOLUTION BTDIGIT</p><h1>L’immobilier,<br/>autrement.</h1><p>Votre patrimoine, vos loyers et vos clients. Un espace de travail conçu pour le Mali.</p><Building2 className="auth-building" size={96} strokeWidth={1}/></aside>
