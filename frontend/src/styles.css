@@ -295,3 +295,47 @@ body{background:var(--canvas);color:var(--text)}.auth-panel,.workspace-card,.wor
 
 /* P19A: operational dashboard, existing theme tokens, no horizontal overflow. */
 .commercial-dashboard{display:grid;gap:14px;min-width:0;margin:0 0 16px}.commercial-dashboard *{box-sizing:border-box}.dashboard-title{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.dashboard-title>div{min-width:0}.dashboard-title h2{font-size:18px;margin:0 0 4px;color:var(--brand)}.dashboard-title button{display:inline-flex;gap:7px;align-items:center;min-height:40px}.dashboard-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:12px;min-width:0}.dashboard-kpi{display:flex;flex-direction:column;gap:8px;min-width:0;overflow-wrap:anywhere;padding:15px}.dashboard-kpi-top{display:flex;align-items:center;justify-content:space-between}.dashboard-symbol{display:grid;place-items:center;width:40px;height:40px;background:var(--soft);color:var(--brand);border-radius:12px;flex:none}.dashboard-warning{color:#c2410c;background:#fef0df}.dashboard-kpi>span,.dashboard-kpi>small{color:var(--muted);font-size:12px}.dashboard-kpi>strong{font-size:clamp(17px,2vw,26px);line-height:1.3;color:var(--text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.dashboard-analysis{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:12px}.dashboard-analysis>section{min-width:0}.dashboard-trend h3{display:flex;gap:6px;align-items:center}.dashboard-bars{height:190px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:15px;min-width:0}.dashboard-bar{display:grid;grid-template-rows:38px minmax(0,1fr) 22px;text-align:center;min-width:0;gap:5px}.dashboard-bar-value{font-size:10px;color:var(--text);align-self:end;overflow-wrap:anywhere;line-height:1.1}.dashboard-bar-track{border-radius:6px;background:var(--soft);display:flex;flex-direction:column;justify-content:flex-end;min-height:0;margin:0 7px;overflow:hidden}.dashboard-bar-track>div{background:#249b79;border-radius:5px 5px 0 0}.dashboard-bar small{font-size:11px;color:var(--muted)}.dashboard-distribution{display:flex;overflow:hidden;height:14px;background:var(--soft);border-radius:8px;gap:0;margin:20px 0}.dashboard-segment-0{background:#15876c}.dashboard-segment-1{background:#73a9ce}.dashboard-segment-2{background:#d7a54e}.dashboard-segment-3{background:#89978e}.dashboard-legend{display:grid;grid-template-columns:10px 1fr auto;align-items:center;gap:8px;font-size:13px;margin:12px 0}.dashboard-legend>span:first-child{height:10px;border-radius:3px}.dashboard-legend strong{font-variant-numeric:tabular-nums}.dashboard-quick>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px;margin-top:12px}.dashboard-quick button{display:flex;align-items:center;text-align:left;gap:8px;min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere}.dashboard-quick button span{flex:1;min-width:0}.dashboard-quick button svg{flex:none}@media(max-width:850px){.dashboard-analysis{grid-template-columns:minmax(0,1fr)}}@media(max-width:480px){.dashboard-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.dashboard-kpi{padding:11px;gap:6px}.dashboard-kpi>strong{font-size:17px}.dashboard-kpi>span,.dashboard-kpi>small{font-size:11px}.dashboard-symbol{width:34px;height:34px}.dashboard-bar-track{margin:0 3px}.dashboard-bars{height:155px;gap:4px}.dashboard-title button{width:100%;justify-content:center}}@media(max-width:340px){.dashboard-kpis{grid-template-columns:minmax(0,1fr)}}
+
+
+/* P19A visual review: a fixed header must reserve space for each action,
+   including installation and the profile, rather than shrink their wrappers. */
+.commercial-dashboard{margin-top:18px}
+.dashboard-bar-track{background:transparent;border-radius:0;border-bottom:1px solid var(--line);overflow:visible}
+.dashboard-bar-track>div{width:100%;max-width:48px;align-self:center;flex-shrink:0}
+.dashboard-bars{gap:8px}
+.dashboard-bar-value{font-size:11px;font-variant-numeric:tabular-nums}
+.dashboard-kpi>span{font-weight:600}
+@media(max-width:600px){
+ .premium-header{padding-inline:8px;gap:4px}
+ .premium-header-start,.premium-header-end,.premium-header .device-controls{gap:4px}
+ .premium-header-start{flex:1 1 auto;min-width:0}
+ .premium-header-start img{flex:none}
+ .premium-header-start strong{min-width:0;overflow-wrap:anywhere}
+ .premium-header-end,.premium-header-end .device-controls{flex:0 0 auto;min-width:max-content;flex-wrap:nowrap}
+ .premium-header-end :is(.icon-button,.install-button,.profile-chip),.premium-header-start .mobile-toggle{box-sizing:border-box;flex:0 0 36px;width:36px;min-width:36px;max-width:36px;height:40px;min-height:40px;padding:0;justify-content:center;gap:0}
+ .premium-header-end .profile-avatar{width:32px;height:32px}
+ .premium-header-end .profile-name{display:none}
+ .premium-header-end .network-chip{flex:none;min-width:15px}
+ .premium-header-end .network-chip svg{flex:none}
+ .portal-header-actions,.portal-header-actions .device-controls{flex:0 0 auto;flex-wrap:nowrap;gap:4px}
+ .portal-header-actions :is(.icon-button,.install-button){box-sizing:border-box;flex:0 0 36px;width:36px;min-width:36px;height:40px;min-height:40px;padding:0}
+ .portal-header .portal-brand{flex:1 1 auto;min-width:0}
+ .portal-header .portal-brand div{min-width:0}
+ .portal-header .portal-brand strong,.portal-header .portal-brand small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .commercial-dashboard{margin-top:14px}
+ .dashboard-bars{gap:4px}
+ .dashboard-bar-track>div{max-width:28px}
+}
+@media(max-width:480px){
+ .premium-header-start strong{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
+@media(max-width:360px){
+ .premium-header{padding-inline:6px;gap:3px}
+ .premium-header-start,.premium-header-end,.premium-header .device-controls{gap:3px}
+ .premium-header-end :is(.icon-button,.install-button,.profile-chip),.premium-header-start .mobile-toggle{flex-basis:34px;width:34px;min-width:34px;max-width:34px}
+ .premium-header-end .network-chip{display:none}
+ .premium-header-end .profile-avatar{width:30px;height:30px}
+ .premium-header-start img{width:28px;height:28px}
+ .portal-header-actions,.portal-header-actions .device-controls{gap:3px}
+ .portal-header-actions :is(.icon-button,.install-button){flex-basis:34px;width:34px;min-width:34px}
+}
