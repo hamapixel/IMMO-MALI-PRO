@@ -56,3 +56,22 @@ def test_dashboard_scope_and_units(setup):
     data=response.json()
     assert data["property"]["total"]==2
     assert data["rent"] is None and data["cash"] is None and data["sales"] is None
+
+
+def test_dashboard_counts_late_tenant_once_with_multiple_dues(setup):
+    user,org,other,outside,lease=setup
+    from rentals.models import RentDue
+    due=lease.rent_dues.get()
+    today=timezone.localdate()
+    due.due_on=today-timedelta(days=1)
+    due.save(update_fields=["due_on"])
+    previous=due.period.replace(day=1)-timedelta(days=1)
+    RentDue.objects.create(lease=lease,period=previous.replace(day=1),due_on=today-timedelta(days=30),amount=35000)
+    c=session(user)
+    data=c.get(url(org)).json()
+    assert data["rent"]["late"]==70000
+    assert data["rent"]["late_tenants"]==1
+    assert op(c,org,lease,"rent",17500,due_id=due.pk).status_code==201
+    data=c.get(url(org)).json()
+    assert data["rent"]["late"]==52500
+    assert data["rent"]["late_tenants"]==1
