@@ -66,3 +66,16 @@ it('renders legacy article titles without interpreting arbitrary text as HTML',(
  expect(screen.getByRole('heading',{name:'Article 8 — Litiges'})).toBeTruthy();
  expect(screen.getByText('Texte <script>test</script>.')).toBeTruthy();
 });
+
+it('prefills a chosen tenant but does not create a lease automatically',async()=>{
+ vi.mocked(leaseGet).mockImplementation(async path=>path.includes('choices/properties/')?page([{id:2,name:'Boutique test',rent_xof:35000,container:false}]):page([]));
+ vi.mocked(leaseMutate).mockResolvedValue({});
+ render(<LeasePanel org={org} initialCreate initialTenant={{id:42,name:'Awa Diallo'}}/>);
+ expect(screen.getByRole('dialog',{name:'Nouveau bail'})).toBeTruthy();
+ expect(screen.getByText('Awa Diallo')).toBeTruthy();
+ expect(leaseMutate).not.toHaveBeenCalled();
+ fireEvent.click(await screen.findByRole('button',{name:'Boutique test'}));
+ fireEvent.change(screen.getByLabelText('Date de début'),{target:{value:'2026-11-30'}});
+ fireEvent.click(screen.getByRole('button',{name:'Enregistrer'}));
+ await waitFor(()=>expect(leaseMutate).toHaveBeenCalledWith('org/',expect.objectContaining({tenant_id:42,property_id:2,rent_xof:35000}),'POST'));
+});
