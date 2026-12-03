@@ -55,3 +55,24 @@ it('displays populated legacy and sale-protected properties and their details',a
  expect(screen.queryByRole('button',{name:'Modifier'})).toBeNull();
  expect(screen.queryByRole('alert')).toBeNull();
 });
+
+
+it('records a door with its own residential layout, bathroom and rent',async()=>{
+ const house={id:11,reference:'residence-ref',name:'Résidence Diarra',kind:'building',status:'available',rent_xof:0,sale_xof:0,area_m2:null,description:'',branch,region:'Bamako',city:'Bamako',commune:'',district:'Sogoniko',landmark:'',latitude:null,longitude:null,container:true,unit_count:0,photos:[]};
+ vi.mocked(propertyGet).mockImplementation(async path=>path.endsWith('context/')?{branches:[branch],owner:true}:path==='org/11/'?house:path.includes('/units/')?{items:[],count:0,page:1,pages:1}:{items:[house],count:1,page:1,pages:1});
+ vi.mocked(propertyMutate).mockResolvedValue({});
+ render(<PropertyPanel org={org} tab="properties"/>);
+ await screen.findByText('Résidence Diarra');
+ fireEvent.click(screen.getByRole('button',{name:'Détails'}));
+ fireEvent.click(await screen.findByRole('button',{name:'Ajouter',exact:true}));
+ fireEvent.change(screen.getByLabelText('Nom du logement'),{target:{value:'Porte 05'}});
+ fireEvent.click(screen.getByRole('button',{name:'2 chambres-salon'}));
+ expect((screen.getByLabelText('Nombre de chambres') as HTMLInputElement).value).toBe('2');
+ expect((screen.getByLabelText('Nombre de salons') as HTMLInputElement).value).toBe('1');
+ fireEvent.change(screen.getByLabelText('Emplacement de la douche'),{target:{value:'inside'}});
+ fireEvent.change(screen.getByLabelText('Accès à la douche'),{target:{value:'private'}});
+ fireEvent.change(screen.getByLabelText('Loyer mensuel (FCFA)'),{target:{value:'75000'}});
+ fireEvent.change(screen.getByLabelText('Description'),{target:{value:'Cour commune'}});
+ fireEvent.click(screen.getByRole('button',{name:'Enregistrer'}));
+ await waitFor(()=>expect(propertyMutate).toHaveBeenCalledWith('org/11/units/',expect.objectContaining({name:'Porte 05',bedrooms:2,living_rooms:1,bathroom_location:'inside',bathroom_access:'private',rent_xof:75000,description:'Cour commune'}),'POST'));
+});
