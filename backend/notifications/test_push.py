@@ -54,12 +54,10 @@ def test_dispatch_deduplicates_and_skips_expired(setup,monkeypatch):
 
 
 def test_real_encryption_transport_without_network(settings,monkeypatch):
-    import json
     import requests
     from types import SimpleNamespace
     from cryptography.hazmat.primitives.asymmetric import ec
     from cryptography.hazmat.primitives.serialization import Encoding,PublicFormat
-    from cryptography.hazmat.primitives import serialization
     vapid=ec.generate_private_key(ec.SECP256R1())
     receiver=ec.generate_private_key(ec.SECP256R1())
     settings.WEB_PUSH_PRIVATE_KEY=b64(vapid.private_numbers().private_value.to_bytes(32,"big"))
@@ -83,3 +81,13 @@ def test_real_encryption_transport_without_network(settings,monkeypatch):
     assert kwargs["allow_redirects"] is False
     assert kwargs["headers"]["content-encoding"]=="aes128gcm"
     assert b"immo-notice" not in kwargs["data"]
+
+
+def test_logout_revokes_current_push_device(setup,monkeypatch):
+    user,org,_,_,_=setup
+    monkeypatch.setattr(push_views,"enabled",lambda:True)
+    c=session(user)
+    assert c.post(PATH,PAYLOAD,format="json").status_code==200
+    assert PushDevice.objects.filter(user=user).count()==1
+    assert c.post("/api/v1/auth/logout/",{},format="json").status_code==200
+    assert not PushDevice.objects.filter(user=user).exists()
