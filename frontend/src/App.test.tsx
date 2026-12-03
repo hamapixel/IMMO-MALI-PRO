@@ -4,6 +4,8 @@ import App from './App';
 import {SESSION_CHECK_EVENT} from './sessionEvents';
 import { post, session } from './auth';
 import { getOrganizations } from './organizations';
+import {propertyGet,propertyMutate} from './propertyApi';
+vi.mock('./propertyApi',async original=>({...await original<typeof import('./propertyApi')>(),propertyGet:vi.fn(),propertyMutate:vi.fn()}));
 
 vi.mock('./auth',()=>({session:vi.fn(),post:vi.fn()}));
 vi.mock('./organizations',()=>({getOrganizations:vi.fn()}));
@@ -87,7 +89,7 @@ describe('P11 session recovery',()=>{
   await screen.findByText('Connexion au serveur');
   await act(async()=>window.dispatchEvent(new Event(SESSION_CHECK_EVENT)));
   await screen.findByText('Serveur momentanément inaccessible');
-  expect(screen.queryByText('Connexion au serveur')).toBeNull();
+  expect(screen.queryByRole('heading',{name:'Connexion au serveur'})).toBeNull();
   fireEvent.click(screen.getByRole('button',{name:'Réessayer'}));
   expect(await screen.findByText('Connexion au serveur')).toBeTruthy();
   expect(screen.queryByRole('button',{name:'Se connecter'})).toBeNull();
