@@ -171,6 +171,8 @@ def sign_in(request):
     user = authenticate(request, username=candidate.username if candidate else "missing-" + uuid.uuid4().hex, password=password)
     if not user or not user.is_active:
         return error("Identifiant ou mot de passe incorrect.", 401)
+    from notifications.push import revoke_session
+    revoke_session(request)
     logout(request)
     if not user.requires_mfa:
         return reply(finish(request, user))
@@ -273,5 +275,7 @@ def reset_confirm(request):
             return error(" ".join(exc.messages))
         user.set_password(password)
         user.save(update_fields=["password"])
+        from notifications.models import PushDevice
+        PushDevice.objects.filter(user=user).delete()
     logout(request)
     return reply({"detail": "Mot de passe modifié. Reconnectez-vous."})
