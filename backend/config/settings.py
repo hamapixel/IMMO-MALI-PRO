@@ -57,6 +57,10 @@ CELERY_TASK_SERIALIZER = "json"
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = TIME_ZONE
+# Cookies are scoped to a hostname, NOT a TCP port. Other Django apps on
+# localhost must never overwrite IMMO's authentication or CSRF cookies.
+SESSION_COOKIE_NAME = "immo_mali_sessionid"
+CSRF_COOKIE_NAME = "immo_mali_csrftoken"
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SECURE = not DEBUG
 SESSION_COOKIE_SAMESITE = "Lax"
