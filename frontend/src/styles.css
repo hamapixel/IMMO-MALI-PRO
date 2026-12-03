@@ -348,3 +348,71 @@ body{background:var(--canvas);color:var(--text)}.auth-panel,.workspace-card,.wor
 .quick-client-success p svg{flex:none;color:var(--accent)}
 .quick-client-success :is(button,a){display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 @media(max-width:480px){.quick-client-success :is(button,a){flex:1 1 100%}.dashboard-quick .dashboard-create-actions{grid-template-columns:minmax(0,1fr)}}
+
+
+/* P19C — final responsive and contrast polish. Keep the existing design
+   and component layouts; scope interactive fixes to screen presentation. */
+:root{--status-positive:#087153;--status-danger:#a12e36;--status-warning:#875313;--status-warning-bg:#fff0dc}
+[data-theme=dark]{--status-positive:#86d9b5;--status-danger:#ffaaa5;--status-warning:#f4cb83;--status-warning-bg:#49361f}
+@media screen{
+ .premium-workspace :is(.workspace-pill,.client-badge,.land-status,.payout-status),.portal-shell .workspace-pill{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ .premium-workspace :is(.client-badge[data-state=active],.client-state,.land-status.available,.land-status.selling,.payout-status.paid,.rent-recovery-rate,.rent-stat[data-clear=true] strong),.portal-shell .portal-recent small,.market-shell .market-price,.network-chip:not(.network-off),.market-card-body .market-price{color:var(--status-positive)}
+ .premium-workspace :is(.rent-overdue,.rent-stat[data-late=true] strong,.rent-stat[data-late=true] svg,.land-status.disputed,.land-status.blocked,.payout-status.void,.payout-status.rejected,.client-danger svg,.workspace-danger){color:var(--status-danger)}
+ .premium-workspace .land-status.reserved,.network-off{color:var(--status-warning)}
+ .premium-workspace .dashboard-warning{color:var(--status-warning);background:var(--status-warning-bg)}
+ [data-theme=dark] :is(.premium-workspace,.portal-shell,.market-shell,.pricing-page,.auth-shell) :is(input,select,textarea){color-scheme:dark}
+ [data-theme=dark] .premium-workspace .property-primary:not(:disabled){background:#27664f;color:#fff}
+ .premium-workspace :is(.page-heading,.dialog-heading,.estate-section-heading,.client-head,.client-profile-head,.admin-row)>div{min-width:0}
+ .premium-workspace :is(.page-heading h1,.page-heading p,.dialog-heading h2,.estate-section-heading h3,.estate-section-heading p,.client-profile-head p,.property-price,.client-commission strong,.cash-amount,.rent-op-amount),.portal-shell .portal-record dd{overflow-wrap:anywhere}
+ .premium-workspace :is(.estate-layout,.estate-field-grid,.cash-dialog-grid,.property-grid,.land-grid,.dashboard-analysis,.dashboard-kpis)>*{min-width:0}
+ .premium-workspace .dashboard-analysis>section:only-child{grid-column:1/-1}
+ .premium-workspace :is(.auth-field,.list-search,.property-toolbar,.cash-toolbar,.cash-table-wrap,.reports-table,.list-pagination,.estate-footer){min-width:0;max-width:100%}
+ .premium-workspace .auth-field :is(input,select,textarea){box-sizing:border-box;min-width:0;max-width:100%}
+ .premium-workspace .list-search svg{flex:none}
+ .premium-workspace .list-pagination{flex-wrap:wrap}
+ .premium-workspace :is(.property-toolbar,.cash-toolbar,.estate-footer,.workspace-inline,.land-card-actions,.rent-card-actions,.cash-actions,.market-publication-actions) :is(button,a,select){max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere}
+ .premium-workspace :is(.workspace-button,.property-primary,.auth-primary) svg,.portal-shell :is(.workspace-button,.property-primary,.auth-primary) svg{flex-shrink:0}
+ .premium-workspace :is(.cash-table-wrap,.reports-table){overscroll-behavior-inline:contain}
+ .premium-workspace .premium-dialog{box-sizing:border-box;max-width:calc(100vw - 16px);overscroll-behavior:contain;scroll-padding-block:74px 100px}
+ .premium-workspace .premium-dialog .dialog-heading h2{min-width:0;flex:1}
+ .premium-workspace .premium-dialog :is(input,select,textarea,button,a):focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+ .premium-workspace .dashboard-quick>div:not(.dashboard-create-actions){grid-template-columns:repeat(4,minmax(0,1fr))}
+ .premium-workspace .dashboard-quick button{line-height:1.35}
+ .premium-workspace .dashboard-quick button span{overflow-wrap:anywhere}
+}
+@media screen and (min-width:601px) and (max-width:760px){
+ .premium-header-start{flex:1 1 auto;min-width:0}
+ .premium-header-start img{flex:none}
+ .premium-header-end,.premium-header .device-controls{flex:none;min-width:max-content;flex-wrap:nowrap}
+ .premium-header-end .profile-chip{flex:none;min-width:34px}
+ .premium-header-end .install-button{flex:none}
+}
+@media screen and (max-width:1050px){
+ .premium-workspace .dashboard-quick>div:not(.dashboard-create-actions){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media screen and (max-width:600px){
+ .premium-workspace .page-heading{align-items:flex-start;flex-wrap:wrap;gap:6px}
+ .premium-workspace .page-heading>div{flex:1 1 160px}
+ .premium-workspace .property-toolbar{gap:8px}
+ .premium-workspace .property-toolbar>select{flex:1 1 100%}
+ .premium-workspace .property-toolbar>button{flex:1 1 140px;min-height:44px}
+ .premium-workspace .list-search input,.premium-workspace .auth-field :is(input,select,textarea),.portal-shell .auth-field :is(input,select,textarea){font-size:16px}
+ .premium-workspace .premium-dialog{max-height:calc(100dvh - 16px);scroll-padding-block:70px 110px}
+ .premium-workspace .premium-dialog .estate-footer{padding-bottom:max(4px,env(safe-area-inset-bottom));align-items:stretch}
+ .premium-workspace .premium-dialog .estate-footer button{min-height:44px;line-height:1.35}
+ .premium-workspace :is(.lease-tabs,.rent-tabs) button{flex:1 1 140px;white-space:normal;min-width:0;min-height:44px}
+ .premium-workspace .client-card .workspace-button{min-height:44px;white-space:normal;overflow-wrap:anywhere}
+ .premium-workspace .dashboard-quick>div:not(.dashboard-create-actions){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .premium-workspace .dashboard-quick>div:not(.dashboard-create-actions)>button:last-child:nth-child(odd){grid-column:1/-1}
+}
+@media screen and (max-width:360px){
+ .premium-workspace .dashboard-quick>div:not(.dashboard-create-actions){grid-template-columns:minmax(0,1fr)}
+ .premium-workspace .land-card-actions{grid-template-columns:minmax(0,1fr)}
+ .premium-workspace .premium-dialog .estate-footer{display:grid;grid-template-columns:minmax(0,1fr)}
+ .premium-workspace .premium-dialog .estate-footer button{width:100%;min-width:0}
+ .premium-workspace .premium-dialog .dialog-heading h2{font-size:17px}
+}
+@media (prefers-reduced-motion:reduce){
+ .premium-sidebar,.premium-workspace .workspace-button,.premium-workspace .property-primary{transition:none}
+ .market-strip,.pricing-strip{scroll-behavior:auto}
+}
