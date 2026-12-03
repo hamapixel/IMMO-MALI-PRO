@@ -12,3 +12,8 @@ dist/
 .vite/
 *.tsbuildinfo
 .DS_Store
+
+# Never commit database snapshots or exported backups.
+/backups/
+/backup-exports/
+*.dump

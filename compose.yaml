@@ -87,5 +87,41 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+  # Opt-in: no extra service or volume is started for normal development.
+  backup:
+    image: postgis/postgis:17-3.5
+    profiles: ["backup"]
+    entrypoint: ["/bin/bash", "/ops/backup.sh"]
+    command: ["loop"]
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-immo_mali}
+      POSTGRES_USER: ${POSTGRES_USER:-immo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Configure POSTGRES_PASSWORD in .env}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+    volumes:
+      - ./ops/backup.sh:/ops/backup.sh:ro
+      - backupdata:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "/bin/bash", "/ops/backup.sh", "health"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 10m
+  restore-check:
+    image: postgis/postgis:17-3.5
+    profiles: ["backup"]
+    entrypoint: ["/bin/bash", "/ops/backup.sh"]
+    command: ["restore-check", "latest"]
+    environment:
+      RESTORE_ISOLATED: "1"
+    network_mode: none
+    volumes:
+      - ./ops/backup.sh:/ops/backup.sh:ro
+      - backupdata:/backups:ro
 volumes:
   pgdata:
+  backupdata:
