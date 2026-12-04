@@ -61,3 +61,37 @@ it('lets a tenant send a direct request without an expiring invitation and keeps
  expect(await screen.findByText('En attente de vérification')).toBeTruthy();
  expect(screen.getByRole('button',{name:'Documents'})).toHaveProperty('disabled',true);
 });
+
+
+it('highlights the outstanding rent and hides unnecessary pagination on a single page',async()=>{
+ setup();
+ vi.mocked(portalGet).mockImplementation(async path=>path.startsWith('links/')?page([{id:7,state:'active',organization:'Agence',client:'Client test',reference:'ref',roles:['tenant']}]):path.endsWith('/overview/')?summary:path.includes('/dues/')?page([{id:3,title:'Résidence A · Porte 1',subtitle:'En retard',fields:[{label:'Loyer',value:'35 000 FCFA'},{label:'Reste',value:'20 000 FCFA'}],document:null}]):page([]));
+ show();
+ fireEvent.click(await screen.findByRole('button',{name:'Consulter mon échéancier'}));
+ expect((await screen.findByText('En retard')).getAttribute('data-state')).toBe('late');
+ expect(screen.getByText('20 000 FCFA').closest('.portal-balance-row')).toBeTruthy();
+ expect(screen.queryByRole('button',{name:'Page suivante'})).toBeNull();
+});
+
+it('keeps landlord financial navigation restricted to authorized modules',async()=>{
+ const landlord={...summary,role:'landlord',role_label:'Bailleur',headline:'Mes biens',value:'2',finance:false,maintenance:false};
+ vi.mocked(portalGet).mockImplementation(async path=>path.startsWith('links/')?page([{id:8,state:'active',organization:'Agence',client:'Client test',reference:'ref',roles:['landlord']} ]):path.endsWith('/overview/')?landlord:page([]));
+ show();
+ expect(await screen.findByRole('button',{name:'Mes biens'})).toBeTruthy();
+ expect(screen.queryByRole('button',{name:'Mes revenus'})).toBeNull();
+ expect(screen.queryByRole('button',{name:'Mes reversements'})).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'Dossiers'}));
+ await screen.findByText('Aucun dossier enregistré.');
+ expect(portalGet).toHaveBeenCalledWith('8/landlord/properties/?page=1',expect.any(AbortSignal));
+});
+
+it('shows the actual landlord balance and opens income records for entitled accounts',async()=>{
+ const landlord={...summary,role:'landlord',role_label:'Bailleur',headline:'Solde bailleur',value:'33 250 FCFA',finance:true,maintenance:false,metrics:[{label:'Loyers encaissés',value:'35 000 FCFA'},{label:'Commissions',value:'1 750 FCFA'}]};
+ vi.mocked(portalGet).mockImplementation(async path=>path.startsWith('links/')?page([{id:8,state:'active',organization:'Agence',client:'Client test',reference:'ref',roles:['landlord']} ]):path.endsWith('/overview/')?landlord:page([]));
+ show();
+ expect(await screen.findByText('33 250 FCFA')).toBeTruthy();
+ expect(screen.getByRole('button',{name:'Mes reversements'})).toBeTruthy();
+ fireEvent.click(screen.getByRole('button',{name:'Revenus',exact:true}));
+ await screen.findByText('Aucun dossier enregistré.');
+ expect(portalGet).toHaveBeenCalledWith('8/landlord/income/?page=1',expect.any(AbortSignal));
+});
