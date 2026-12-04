@@ -113,3 +113,10 @@ WEB_PUSH_PUBLIC_KEY = os.getenv("WEB_PUSH_PUBLIC_KEY","")
 WEB_PUSH_PRIVATE_KEY = os.getenv("WEB_PUSH_PRIVATE_KEY","")
 WEB_PUSH_SUBJECT = os.getenv("WEB_PUSH_SUBJECT","")
 CELERY_BEAT_SCHEDULE["notification-push"]={"task":"notifications.tasks.dispatch_push","schedule":60.0}
+
+# Live checkout is never enabled in DEBUG, and requires explicit merchant settings.
+SASPAY_LIVE_ENABLED = os.getenv("SASPAY_LIVE_ENABLED", "0") == "1"
+SASPAY_LIVE_KEY = os.getenv("SASPAY_LIVE_KEY", "")
+SASPAY_MERCHANT_ID = os.getenv("SASPAY_MERCHANT_ID", "")
+SASPAY_PUBLIC_ORIGIN = os.getenv("SASPAY_PUBLIC_ORIGIN", "")
+CELERY_BEAT_SCHEDULE["saspay-live-reconcile"] = {"task": "payments.tasks.reconcile_live", "schedule": 60.0}
