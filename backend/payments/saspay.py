@@ -45,7 +45,7 @@ def validate(data,intent,token=None):
         raise ProviderUnavailable("Confirmation SasPay incohérente.") from None
 
 def create_invoice(intent):
-    payload={"amount":f"{intent.amount_xof}.00","currency":"XOF","country":"ML","description":"IMMO MALI PRO - Abonnement TEST","metadata":{"intent_id":str(intent.pk)}}
+    payload={"amount":f"{intent.amount_xof}.00","currency":"XOF","country":"ML","description":"IMMO MALI - Abonnement TEST","metadata":{"intent_id":str(intent.pk)}}
     if intent.payer.email: payload["customer_email"]=intent.payer.email
     data=request_json(payload=payload)
     token=validate(data,intent)
