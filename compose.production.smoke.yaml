@@ -1,0 +1,21 @@
+# ONLY for an isolated local/CI smoke test, never for customer deployment.
+# Prevent real external actions even if host environment variables are set.
+x-test: &test
+  SASPAY_LIVE_ENABLED: "0"
+  SASPAY_SANDBOX_ENABLED: "0"
+  SASPAY_LIVE_KEY: ""
+  SASPAY_MERCHANT_ID: ""
+  SASPAY_API_KEY: ""
+  WEB_PUSH_ENABLED: "0"
+  WEB_PUSH_PRIVATE_KEY: ""
+  EMAIL_BACKEND: django.core.mail.backends.console.EmailBackend
+  EMAIL_HOST: localhost
+  EMAIL_HOST_USER: ""
+  EMAIL_HOST_PASSWORD: ""
+services:
+  backend:
+    environment: *test
+  worker:
+    environment: *test
+  scheduler:
+    environment: *test
