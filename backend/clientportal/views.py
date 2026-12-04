@@ -29,7 +29,7 @@ from sales.models import Sale,Operation as SaleOperation
 from sales.services import totals as sale_totals,schedule
 from sales.exports import contract_report,receipt_report
 from operations.models import WorkItem
-from .models import AccessGrant,MaintenanceRequest
+from .models import AccessGrant,MaintenanceRequest,LinkRequest
 
 ROLES={"tenant":"tenant.view","landlord":"property.landlord.view","buyer":"land.view","seller":"land.view"}
 LABELS={"tenant":"Locataire","landlord":"Bailleur","buyer":"Acheteur","seller":"Vendeur"}
@@ -58,7 +58,7 @@ def roles(c):
 
 def admin_data(g):
     if not g: return {"state":"none"}
-    result={"id":g.pk,"state":g.state,"expires_at":g.expires_at,"expired":g.state in ("issued","pending") and g.expires_at<=timezone.now()}
+    result={"id":g.pk,"state":g.state,"expires_at":g.expires_at,"expired":g.state=="issued" and g.expires_at<=timezone.now()}
     if g.user_id:
         result["account"]={"id":g.user_id,"name":g.user.display_name or g.user.get_full_name() or "Compte","phone":g.user.phone or "","email":g.user.email,"active":g.user.is_active}
     return result
@@ -78,15 +78,15 @@ def manage(request,org_id,client_id):
     if action=="issue":
         if not c.active or not roles(c): raise ValidationError("Fiche inactive ou module non disponible.")
         if live:
-            if live.state=="active" or live.expires_at>timezone.now(): raise ValidationError("Révoquez d’abord l’accès ou le code existant.")
+            if live.state in ("pending","active") or live.expires_at>timezone.now(): raise ValidationError("Révoquez d’abord l’accès ou le code existant.")
             live.state="revoked";live.revoked_at=timezone.now();live.save(update_fields=["state","revoked_at"])
         token=secrets.token_urlsafe(32)
-        g=AccessGrant.objects.create(client=c,token_digest=digest(token),expires_at=timezone.now()+timedelta(hours=48),issued_by=request.user)
+        g=AccessGrant.objects.create(client=c,token_digest=digest(token),expires_at=timezone.now()+timedelta(days=7),issued_by=request.user)
         audit(org,request.user,"portal.issued",c.pk,{"grant":g.pk})
         return Response({**admin_data(g),"token":token},status=201)
     if not live or live.pk!=d.get("grant_id"): raise ValidationError("L’accès a changé. Actualisez la fiche.")
     if action=="approve":
-        if live.state!="pending" or live.expires_at<=timezone.now() or not c.active or not roles(c) or not live.user.is_active: raise ValidationError("Demande non valide ou expirée.")
+        if live.state!="pending" or not c.active or not roles(c) or not live.user.is_active: raise ValidationError("Demande non valide ou expirée.")
         if live.user.is_superuser or live.user.is_staff: raise ValidationError("Compte non éligible.")
         live.state="active";live.approved_at=timezone.now();live.save(update_fields=["state","approved_at"])
         audit(org,request.user,"portal.approved",c.pk,{"grant":live.pk,"user_id":live.user_id})
@@ -114,6 +114,8 @@ def claim(request):
         if not g or not roles(g.client): raise ValidationError("Code invalide ou expiré.")
         g.user=request.user;g.state="pending";g.claimed_at=timezone.now();g.save(update_fields=["user","state","claimed_at"])
         audit(org,request.user,"portal.claimed",g.client_id,{"grant":g.pk})
+        from notifications.services import owner_notice
+        owner_notice(org,f"portal-claim:{g.pk}","account","Liaison client à vérifier","Une demande par code est en attente. Consultez la fiche du client et son accès espace client.")
     return Response({"state":"pending"})
 
 def grants(request):
@@ -123,7 +125,7 @@ def grants(request):
 @api_view(["GET"])
 def links(request):
     if request.user.is_superuser or request.user.is_staff: raise PermissionDenied()
-    qs=grants(request).filter(Q(state="active")|Q(state="pending",expires_at__gt=timezone.now())).order_by("client__organization__name","pk")
+    qs=grants(request).filter(Q(state="active")|Q(state="pending")).order_by("client__organization__name","pk")
     def serialize(g):
         active=g.state=="active"
         return {"id":g.pk,"state":g.state,"organization":g.client.organization.name if active else "Organisation à vérifier","client":name(g.client) if active else "Demande en attente","reference":str(g.client.reference) if active else "", "roles":roles(g.client) if active else []}
@@ -331,3 +333,98 @@ def maintenance(request,grant_id):
     from notifications.services import owner_notice
     owner_notice(org,f"maintenance:{w.pk}:requested","maintenance","Nouveau signalement","Un locataire a transmis une demande de maintenance.")
     return Response({"id":r.pk,"state":w.state},status=201)
+
+
+class DirectRequestInput(serializers.Serializer):
+    agency_code=serializers.UUIDField()
+    message=serializers.CharField(max_length=500,allow_blank=True,default="")
+
+
+class ReviewInput(serializers.Serializer):
+    action=serializers.ChoiceField(choices=["approve","reject"])
+    client_id=serializers.IntegerField(min_value=1,required=False)
+    confirmed=serializers.BooleanField()
+
+
+def request_row(item, director=False):
+    state=item.state
+    if state=="approved" and item.grant.state!="active":
+        state="revoked"
+    data={"id":item.pk,"organization":item.organization.name,"state":state,"message":item.message,"created_at":item.created_at}
+    if director:
+        u=item.user
+        data["account"]={"name":u.display_name or u.get_full_name() or "Compte","phone":u.phone or "","email":u.email,"active":u.is_active}
+    return data
+
+
+@never_cache
+@api_view(["GET","POST"])
+@transaction.atomic
+def direct_requests(request):
+    u=request.user
+    if u.is_staff or u.is_superuser or u.account_type!="client":
+        raise PermissionDenied()
+    if request.method=="GET":
+        qs=LinkRequest.objects.filter(user=u).select_related("organization","grant").order_by("-created_at","-pk")
+        return page(request,qs,request_row)
+    if not rate_allowed(request,"portal-direct",str(u.pk),limit=8,window=3600):
+        return Response({"detail":"Trop de tentatives. Réessayez plus tard."},status=429)
+    d=parse(DirectRequestInput,request)
+    org=Organization.objects.select_for_update().filter(pk=d["agency_code"],active=True,founder__is_active=True).first()
+    if not org or "tenant.view" not in allowed_permissions(org):
+        raise ValidationError("Code agence invalide ou agence indisponible.")
+    item=LinkRequest.objects.filter(organization=org,user=u,state="pending").first()
+    if item:
+        return Response(request_row(item))
+    if AccessGrant.objects.filter(client__organization=org,client__active=True,client__is_tenant=True,user=u,state="active").exists():
+        raise ValidationError("Vous disposez déjà d’un accès locataire auprès de cette agence.")
+    if LinkRequest.objects.filter(organization=org,state="pending").count()>=200:
+        raise ValidationError("Trop de demandes en attente. Contactez votre agence.")
+    item=LinkRequest.objects.create(organization=org,user=u,message=d["message"])
+    audit(org,u,"portal.requested",item.pk,{})
+    from notifications.services import owner_notice
+    owner_notice(org,f"portal-request:{item.pk}","account","Nouvelle demande d’accès locataire","Un client souhaite accéder à son dossier. Ouvrez Locataires → Demandes d’accès pour vérifier son identité.")
+    return Response(request_row(item),status=201)
+
+
+@never_cache
+@api_view(["GET","POST"])
+@transaction.atomic
+def review_requests(request,org_id,request_id=None):
+    org,_=checked(request,org_id,owner=True,lock=request.method=="POST")
+    if request.method=="GET":
+        if request_id is not None: raise NotFound()
+        qs=LinkRequest.objects.filter(organization=org,state="pending").select_related("organization","user","grant").order_by("created_at","pk")
+        return page(request,qs,lambda x:request_row(x,True))
+    item=LinkRequest.objects.filter(pk=request_id,organization=org,state="pending").select_related("user","organization").first()
+    if not item: raise NotFound()
+    d=parse(ReviewInput,request)
+    if not d["confirmed"]: raise ValidationError("Confirmation explicite requise.")
+    now=timezone.now()
+    if d["action"]=="approve":
+        u=item.user
+        if not u.is_active or u.is_staff or u.is_superuser or u.account_type!="client":
+            raise ValidationError("Compte non éligible.")
+        c=Client.objects.filter(pk=d.get("client_id"),organization=org,is_tenant=True,active=True).first()
+        if not c or "tenant" not in roles(c):
+            raise ValidationError("Sélectionnez une fiche locataire active de votre organisation.")
+        g=c.portal_grants.filter(state__in=["issued","pending","active"]).first()
+        if g and g.state in ("pending","active") and g.user_id!=u.pk:
+            raise ValidationError("Cette fiche est déjà liée ou en attente de vérification pour un autre compte. Vérifiez la fiche avant toute révocation.")
+        if g and g.state=="issued":
+            g.state="revoked";g.revoked_at=now;g.save(update_fields=["state","revoked_at"])
+            g=None
+        if g is None:
+            g=AccessGrant.objects.create(client=c,user=u,token_digest=digest(secrets.token_urlsafe(32)),state="active",expires_at=now,issued_by=request.user,claimed_at=now,approved_at=now)
+        elif g.state=="pending":
+            g.state="active";g.approved_at=now;g.save(update_fields=["state","approved_at"])
+        item.state="approved";item.grant=g
+        audit(org,request.user,"portal.approved",c.pk,{"grant":g.pk,"user_id":u.pk,"request":item.pk})
+        from notifications.services import emit
+        emit(org,u.pk,f"portal:{g.pk}:approved","account","Accès client approuvé","Votre agence a validé votre accès.",g)
+    else:
+        item.state="rejected"
+        audit(org,request.user,"portal.request_rejected",item.pk,{})
+    item.reviewed_at=now
+    item.save(update_fields=["state","grant","reviewed_at"])
+    return Response(request_row(item,True))
