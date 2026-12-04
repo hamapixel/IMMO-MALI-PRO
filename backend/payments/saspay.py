@@ -94,6 +94,21 @@ def validate(data,intent,token=None):
     except (KeyError,TypeError,ValueError,InvalidOperation):
         raise ProviderUnavailable("Confirmation SasPay incohérente.") from None
 
+def sandbox_checkout_url(data):
+    # The sandbox host is fixed. The provider may use a different route from
+    # live checkout; do not invent or rewrite the provider's path.
+    url=data.get("checkout_url")
+    if not isinstance(url,str) or not url or len(url)>300 or not url.isascii() or any(ord(ch)<=32 or ord(ch)==127 or ch=="\\" for ch in url):
+        raise ProviderUnavailable("URL SasPay sandbox invalide.")
+    try:
+        p=urlsplit(url)
+        if p.scheme!="https" or p.netloc!="sandbox-checkout.saspay.me" or not p.path or p.path=="/" or p.query or p.fragment:
+            raise ValueError()
+    except ValueError:
+        raise ProviderUnavailable("URL SasPay sandbox invalide.") from None
+    return url
+
+
 def create_invoice(intent):
     payload={"amount":f"{intent.amount_xof}.00","currency":"XOF","country":"ML","description":"IMMO MALI - Abonnement TEST","metadata":{"intent_id":str(intent.pk)}}
     if not intent.payer.email:
@@ -103,12 +118,9 @@ def create_invoice(intent):
     payload["expires_at"]=intent.expires_at.isoformat()
     data=request_json(payload=payload)
     token=validate(data,intent)
-    url=data.get("checkout_url")
-    if not isinstance(url,str): raise ProviderUnavailable()
-    p=urlsplit(url)
-    if p.scheme!="https" or p.netloc!="sandbox-checkout.saspay.me" or not p.path.startswith("/checkout/") or p.query or p.fragment or len(url)>300 or data.get("status")!="PENDING":
+    if data.get("status")!="PENDING":
         raise ProviderUnavailable()
-    return token,url
+    return token,sandbox_checkout_url(data)
 
 def confirm_invoice(token,intent):
     try:
