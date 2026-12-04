@@ -105,3 +105,15 @@ def test_live_ambiguous_create_never_retries_provider(setup, configured, monkeyp
     assert c.post(url, payload, format="json").json()["state"] == "unknown"
     assert len(calls) == 1
     assert not Subscription.objects.filter(organization=org).exists()
+
+
+def test_live_transport_normalizes_success_envelope(configured, monkeypatch):
+    from io import BytesIO
+    import json
+    class Opener:
+        def open(self, req, timeout):
+            assert req.get_method() == "GET"
+            assert req.full_url.startswith("https://api.saspay.me/")
+            return BytesIO(json.dumps({"success":True,"code":200,"data":{"status":"PENDING"}}).encode())
+    monkeypatch.setattr(live,"build_opener",lambda *args:Opener())
+    assert live.provider(str(uuid.uuid4())+"/")=={"status":"PENDING"}
