@@ -5,6 +5,7 @@ import { getOrganizations,getOrg,mutateOrg,type Organization,type Role,type Memb
 import type { User } from './auth';
 import {AgencyIdentity,ChangePassword,OrganizationAvatar} from './AgencyIdentity';
 import PaymentReturn from './PaymentReturn';
+import SandboxPaymentReturn from './SandboxPaymentReturn';
 import { LayoutDashboard, Users, ShieldCheck, MailPlus, History, UserRound, Link2, RefreshCw, PanelLeftClose, PanelLeftOpen, Menu, X, LogOut, Building2, Search, ChevronLeft, ChevronRight, FileCheck, House, CreditCard, Wallet, Percent, Map, ShoppingBag, CalendarDays, Wrench, type LucideIcon } from 'lucide-react';
 import { DeviceControls, Modal } from './DeviceControls';
 import { recordServerContact, readServerContact } from './device';
@@ -144,7 +145,7 @@ export default function Workspace({user,onLogout,onReauthenticate,busy,error,ini
    {orgs.length>1&&<label className="auth-field sidebar-select">Organisation active<select value={orgId} onChange={e=>changeOrg(e.target.value)} disabled={pending}>{orgs.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></label>}
    <p className="sidebar-label">ESPACE DE TRAVAIL</p><nav aria-label="Navigation principale">{nav.map(t=>{const Icon=icons[t];return <button key={t} type="button" title={labels[t]} aria-label={labels[t]} aria-pressed={tab===t} onClick={()=>switchTab(t)} disabled={pending}><Icon size={19}/><span>{labels[t]}</span></button>;})}</nav><div className="sidebar-footer"><ShieldCheck size={17}/><span>Une solution BTDIGIT</span></div>
   </aside>
-  <main className="workspace-main premium-main"><PaymentReturn onConfirmed={payment=>{setOrgId(payment.organization_id);switchTab('home');setRevision(n=>n+1);}}/><div className="page-heading"><div><p className="workspace-muted">{org?.name??'IMMO MALI'} / {labels[tab]}</p><h1>{tab==='home'?'Tableau de bord':labels[tab]}</h1></div>{org&&<span className="workspace-pill">{org.is_owner?'Administrateur':'Collaborateur'}</span>}</div>
+  <main className="workspace-main premium-main"><PaymentReturn onConfirmed={payment=>{setOrgId(payment.organization_id);switchTab('home');setRevision(n=>n+1);}}/><SandboxPaymentReturn onConfirmed={payment=>{setOrgId(payment.organization_id);switchTab('home');setRevision(n=>n+1);}}/><div className="page-heading"><div><p className="workspace-muted">{org?.name??'IMMO MALI'} / {labels[tab]}</p><h1>{tab==='home'?'Tableau de bord':labels[tab]}</h1></div>{org&&<span className="workspace-pill">{org.is_owner?'Administrateur':'Collaborateur'}</span>}</div>
   {tab==='home'&&<section className="workspace-hero"><p>Votre espace sécurisé</p><h2>Bienvenue, {user.name}</h2><p>{user.account_type==='superadmin'?'Superadministration BTDIGIT':org?.name??'Espace client'}</p></section>}
   {(error||failure)&&<p className="auth-error" role="alert">{error||failure}</p>}{failure&&!org&&!admin&&<button type="button" className="workspace-button" onClick={()=>{setFailure('');setLoading(true);setRevision(n=>n+1);}}>Réessayer les accès</button>}{message&&<p className="auth-success" role="status">{message}</p>}
   {loading?<AppLoading label="Chargement de votre espace…"/>:<AppErrorBoundary key={orgId+'-'+tab}><Suspense fallback={<AppLoading label="Chargement de la rubrique…"/>}>
