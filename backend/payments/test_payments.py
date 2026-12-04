@@ -246,3 +246,62 @@ def test_sandbox_checkout_host_isolated(monkeypatch,host,accepted):
     else:
         with pytest.raises(saspay.ProviderUnavailable):
             saspay.create_invoice(intent)
+
+
+@pytest.mark.parametrize("url,allowed",[
+    ("https://sandbox-checkout.saspay.me/example-slug",True),
+    ("https://sandbox-checkout.saspay.me/checkout/test",True),
+    ("https://sandbox-checkout.saspay.me/",False),
+    ("https://pay.saspay.me/example-slug",False),
+    ("https://sandbox-checkout.saspay.me.evil.invalid/example-slug",False),
+    ("http://sandbox-checkout.saspay.me/example-slug",False),
+    ("https://sandbox-checkout.saspay.me/example-slug?redirect=elsewhere",False),
+])
+def test_sandbox_route_validation(url,allowed):
+    if allowed:
+        assert saspay.sandbox_checkout_url({"checkout_url":url})==url
+    else:
+        with pytest.raises(saspay.ProviderUnavailable):
+            saspay.sandbox_checkout_url({"checkout_url":url})
+
+
+def test_recover_existing_sandbox_session_without_creation(setup,settings,monkeypatch):
+    from django.core.management import call_command
+    from io import StringIO
+    user,org,*_=setup
+    settings.DEBUG=True
+    settings.SASPAY_SANDBOX_ENABLED=True
+    settings.SASPAY_SANDBOX_CHECKOUT_CONFIRMED=True
+    settings.SASPAY_LIVE_ENABLED=False
+    settings.SASPAY_API_KEY="sk_test_example"
+    plan=Plan.objects.create(name="Recover sandbox",monthly_xof=12500,published=True)
+    response=session(user).post(ROOT+f"subscriptions/{org.pk}/prepare/",{"plan_id":plan.pk,"billing":"monthly","request_key":key()},format="json")
+    intent=PaymentIntent.objects.get(pk=response.json()["id"])
+    checkout=SandboxCheckout.objects.create(intent=intent,state="unknown")
+    token=str(uuid.uuid4())
+    detail={"id":token,"currency":"XOF","amount":"12500.00","metadata":{"intent_id":str(intent.pk)},"status":"PENDING","checkout_url":"https://sandbox-checkout.saspay.me/example-slug"}
+    calls=[]
+    def provider(path="",payload=None,diagnostic=False):
+        assert payload is None
+        calls.append(path)
+        if path.startswith("?"):
+            return {"results":[detail],"next":None,"count":1}
+        if path.endswith("/status/"):
+            return {"id":token,"status":"PENDING"}
+        assert path==token+"/"
+        return detail
+    monkeypatch.setattr(saspay,"_request_json",provider)
+    output=StringIO()
+    call_command("inspect_saspay_sandbox",stdout=output)
+    checkout.refresh_from_db()
+    assert checkout.state=="unknown"
+    call_command("inspect_saspay_sandbox","--recover",stdout=output)
+    checkout.refresh_from_db()
+    assert checkout.state=="pending" and checkout.token==token and checkout.checkout_url==detail["checkout_url"]
+    assert "Sessions récupérées : 1" in output.getvalue()
+    assert "example-slug" not in output.getvalue()
+    assert not Subscription.objects.exists() and not Entry.objects.exists()
+    before=len(calls)
+    call_command("inspect_saspay_sandbox","--recover",stdout=output)
+    assert len(calls)==before
+    assert SandboxCheckout.objects.count()==1
