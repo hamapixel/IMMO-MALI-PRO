@@ -268,3 +268,30 @@ def test_private_organization_branding(tenants, monkeypatch):
     assert logged(a, False).get(target).status_code == 403
     assert c.post(target, {"slogan": "X", "logo": SimpleUploadedFile("bad.png", b"not an image", content_type="image/png")}, format="multipart").status_code == 400
     assert c.post(target, {"slogan": "Votre immobilier", "remove_banner": "true"}, format="multipart").json()["banner"] is False
+
+
+def test_branding_accepts_logo_and_banner_in_one_request(tenants, monkeypatch):
+    import io
+    from PIL import Image
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    a, _, org, _ = tenants
+    monkeypatch.setattr("organizations.branding.rate_allowed", lambda *args, **kwargs: True)
+    raw = io.BytesIO()
+    Image.new("RGB", (120, 60), "#17634d").save(raw, "PNG")
+
+    def image(name):
+        return SimpleUploadedFile(name, raw.getvalue(), content_type="image/png")
+
+    c = logged(a)
+    target = url(org, "branding/")
+    result = c.post(target, {"slogan": "Votre immobilier", "logo": image("logo.png"), "banner": image("banner.png")}, format="multipart")
+    assert result.status_code == 200, result.content
+    assert result.json()["logo"] and result.json()["banner"]
+    for kind in ("logo", "banner"):
+        photo = c.get(url(org, f"branding/{kind}/"))
+        assert photo.status_code == 200 and photo["Content-Type"] == "image/jpeg"
+    duplicate = c.post(target, {"slogan": "Ne pas enregistrer", "logo": [image("a.png"), image("b.png")]}, format="multipart")
+    assert duplicate.status_code == 400
+    invalid = c.post(target, {"slogan": "Ne pas enregistrer", "logo": image("new.png"), "banner": SimpleUploadedFile("bad.png", b"invalid", content_type="image/png")}, format="multipart")
+    assert invalid.status_code == 400
+    assert c.get(target).json() == result.json()
