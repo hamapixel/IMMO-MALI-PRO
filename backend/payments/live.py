@@ -134,15 +134,27 @@ def create(request, org_id, plan_id, billing, key):
 def reconcile(p):
     if p.state != "pending" or not p.provider_id or not configured():
         return p
+    # Status and full detail are independent checks. The lightweight status
+    # response does not carry the merchant, amount or intent metadata.
+    current_status = provider(str(p.provider_id) + "/status/")
+    try:
+        if UUID(str(current_status["id"])) != p.provider_id:
+            raise ValueError()
+    except (KeyError, ValueError, TypeError):
+        raise ProviderUnavailable("Statut SasPay incohérent.") from None
     result = provider(str(p.provider_id) + "/")
     verify(result, p)
     status = result.get("status")
+    if current_status.get("status") != status:
+        raise ProviderUnavailable("Statuts SasPay discordants. Nouvelle vérification nécessaire.")
     txn = None
     if status == "PAID":
         try:
             txn = UUID(str(result["transaction"]))
+            if current_status.get("transaction_status") != "SUCCESS" or UUID(str(current_status["transaction_id"])) != txn:
+                raise ValueError()
             paid_at = parse_datetime(result["paid_at"])
-            if not paid_at or timezone.is_naive(paid_at) or paid_at > timezone.now() + timedelta(minutes=5):
+            if not paid_at or timezone.is_naive(paid_at) or paid_at > timezone.now() + timedelta(minutes=5) or paid_at < p.created_at - timedelta(minutes=5):
                 raise ValueError()
         except (KeyError, TypeError, ValueError):
             raise ProviderUnavailable("Transaction payée non vérifiable.") from None
