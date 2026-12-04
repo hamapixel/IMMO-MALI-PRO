@@ -34,7 +34,8 @@ it('does not display private sections for a pending link',async()=>{
  show();await screen.findByText('Une demande de liaison est en attente de vérification par votre agence.');
  expect(screen.queryByText('Prochain loyer')).toBeNull();
  expect(screen.getByRole('button',{name:'Documents'})).toHaveProperty('disabled',true);
- expect(portalGet).toHaveBeenCalledTimes(1);
+ expect(portalGet).toHaveBeenCalledWith('links/?page=1',expect.any(AbortSignal));
+ expect(vi.mocked(portalGet).mock.calls.some(([path])=>path.includes('/overview/'))).toBe(false);
 });
 it('requires a separate confirmation of a pending account before approval',async()=>{
  vi.mocked(portalGet).mockResolvedValue({id:1,state:'pending',account:{id:8,name:'Client test',phone:'+22370000000',email:'',active:true}});
