@@ -106,7 +106,7 @@ def create_invoice(intent):
     url=data.get("checkout_url")
     if not isinstance(url,str): raise ProviderUnavailable()
     p=urlsplit(url)
-    if p.scheme!="https" or p.netloc!="pay.saspay.me" or not p.path.startswith("/checkout/") or p.query or p.fragment or len(url)>300 or data.get("status")!="PENDING":
+    if p.scheme!="https" or p.netloc!="sandbox-checkout.saspay.me" or not p.path.startswith("/checkout/") or p.query or p.fragment or len(url)>300 or data.get("status")!="PENDING":
         raise ProviderUnavailable()
     return token,url
 
