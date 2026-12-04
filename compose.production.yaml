@@ -7,6 +7,12 @@ x-backend: &backend
   restart: unless-stopped
   security_opt: [no-new-privileges:true]
   cap_drop: [ALL]
+  init: true
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
   environment:
     DJANGO_DEBUG: "0"
     DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Required}
@@ -48,10 +54,11 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-immo_mali}
       POSTGRES_USER: ${POSTGRES_USER:-immo}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Required}
+    networks: [data]
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      test: ["CMD-SHELL", "PGPASSWORD=\"$POSTGRES_PASSWORD\" psql -h 127.0.0.1 -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -Atqc \"SELECT 1\" >/dev/null"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -59,6 +66,7 @@ services:
     image: redis:7-alpine
     restart: unless-stopped
     command: ["redis-server","--appendonly","yes"]
+    networks: [data]
     volumes:
       - redisdata:/data
     healthcheck:
@@ -68,7 +76,8 @@ services:
       retries: 10
   backend:
     <<: *backend
-    command: ["sh","-c","python manage.py wait_for_db && python manage.py migrate --noinput && exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 2 --threads 2 --timeout 90 --access-logfile - --error-logfile -"]
+    networks: [web, data]
+    command: ["sh","-c","python manage.py wait_for_db && python manage.py migrate --noinput && exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 2 --threads 2 --timeout 90 --max-requests 1000 --max-requests-jitter 100 --access-logfile - --error-logfile -"]
     healthcheck:
       test: ["CMD","python","-c","import os,urllib.request; req=urllib.request.Request('http://127.0.0.1:8000/api/v1/health/ready/',headers={'Host':os.environ['DJANGO_ALLOWED_HOSTS'],'X-Forwarded-Proto':'https'}); urllib.request.urlopen(req,timeout=5)"]
       interval: 15s
@@ -81,16 +90,20 @@ services:
       dockerfile: Dockerfile.production
     restart: unless-stopped
     expose: ["80"]
+    networks: [web]
+    environment:
+      IMMO_DOMAIN: ${IMMO_DOMAIN:?Required hostname}
     depends_on:
       backend:
         condition: service_healthy
     healthcheck:
-      test: ["CMD","wget","-q","-O","/dev/null","http://127.0.0.1/"]
+      test: ["CMD-SHELL","wget -q -O /dev/null http://127.0.0.1/ && wget -q -O /dev/null --header=\"Host: $IMMO_DOMAIN\" --header=\"X-Forwarded-Proto: https\" http://127.0.0.1/api/v1/health/ready/"]
       interval: 15s
       timeout: 5s
       retries: 5
   worker:
     <<: *backend
+    networks: [jobs, data]
     command: ["celery","-A","config","worker","--loglevel=INFO","--concurrency=${CELERY_WORKER_CONCURRENCY:-2}","--prefetch-multiplier=1","--max-tasks-per-child=100","--max-memory-per-child=256000"]
     stop_grace_period: 60s
     depends_on:
@@ -98,6 +111,7 @@ services:
         condition: service_healthy
   scheduler:
     <<: *backend
+    networks: [jobs, data]
     command: ["celery","-A","config","beat","--loglevel=INFO","--schedule=/tmp/immo-celerybeat"]
     depends_on:
       backend:
@@ -109,6 +123,7 @@ services:
     restart: unless-stopped
     entrypoint: ["/bin/bash","/ops/backup.sh"]
     command: ["loop"]
+    networks: [data]
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-immo_mali}
       POSTGRES_USER: ${POSTGRES_USER:-immo}
@@ -117,7 +132,7 @@ services:
     volumes:
       - backupdata:/backups
     depends_on:
-      db:
+      backend:
         condition: service_healthy
     healthcheck:
       test: ["CMD","/bin/bash","/ops/backup.sh","health"]
@@ -137,6 +152,14 @@ services:
       RESTORE_ISOLATED: "1"
     volumes:
       - backupdata:/backups:ro
+# Only the gateway joins the HTTPS ingress network in Coolify (verify at deployment).
+# The app and job networks allow outbound SMTP/payment traffic; the data network
+# is internal and is not attached to Nginx or Traefik.
+networks:
+  web:
+  jobs:
+  data:
+    internal: true
 volumes:
   pgdata:
   redisdata:
