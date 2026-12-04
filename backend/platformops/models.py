@@ -62,6 +62,7 @@ class Plan(models.Model):
 class Subscription(models.Model):
     organization = models.OneToOneField("organizations.Organization", on_delete=models.PROTECT, related_name="platform_subscription")
     plan = models.ForeignKey(Plan, on_delete=models.PROTECT)
+    billing = models.CharField(max_length=7, choices=[("monthly", "Mensuel"), ("annual", "Annuel")], blank=True, default="")
     starts_on = models.DateField()
     ends_on = models.DateField()
     class Meta:
