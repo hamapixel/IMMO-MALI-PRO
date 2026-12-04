@@ -35,6 +35,10 @@ it('rejects unsafe checkout destinations',()=>{
  expect(safeCheckout('https://example.com/checkout/1')).toBeNull();
  expect(safeCheckout('javascript:alert(1)')).toBeNull();
  expect(safeCheckout('https://pay.saspay.me/checkout/1')).toBe('https://pay.saspay.me/checkout/1');
+ expect(safeCheckout('https://pay.saspay.me/checkout/1','sandbox')).toBeNull();
+ expect(safeCheckout('https://sandbox-checkout.saspay.me/checkout/1','sandbox')).toBe('https://sandbox-checkout.saspay.me/checkout/1');
+ expect(safeCheckout('https://sandbox-checkout.saspay.me/checkout/1')).toBeNull();
+ expect(safeCheckout('https://sandbox-checkout.saspay.me.evil.invalid/checkout/1','sandbox')).toBeNull();
 });
 
 it('allows any available annual paid plan in live mode and sends the selected server-priced offer',async()=>{
