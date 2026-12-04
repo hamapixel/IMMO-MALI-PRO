@@ -697,3 +697,12 @@ body{background:var(--canvas);color:var(--text)}.auth-panel,.workspace-card,.wor
 .subscription-page .subscription-confirm p{line-height:1.6}
 @media(max-width:600px){.subscription-page .subscription-grid{grid-template-columns:minmax(0,1fr)}.subscription-page .subscription-offer{padding:15px}.subscription-page .subscription-period{width:100%}.payment-return-alert{padding:12px;gap:8px}.payment-return-alert>div{flex-basis:120px}}
 @media(prefers-reduced-motion:reduce){.payment-return-alert{animation:none}.subscription-page .subscription-offer{transition:none}}
+
+/* Show the entire uploaded cover separately from the account identity, never overlay its lettering. */
+.premium-header .profile-avatar{overflow:hidden;background:var(--surface)}
+.premium-header .profile-avatar img{display:block;width:100%;height:100%;object-fit:contain;border-radius:50%}
+.professional-profile .agency-cover{position:static;display:block;width:100%;height:auto;max-height:280px;object-fit:contain;background:#103d35}
+.professional-profile .agency-identity::before{display:none}
+.professional-profile .agency-identity-content{min-height:120px;padding:clamp(16px,3vw,26px)}
+.professional-profile .agency-identity:has(.agency-cover) .agency-identity-content{border-top:1px solid #ffffff26}
+@media(max-width:600px){.professional-profile .agency-cover{max-height:180px}.professional-profile .agency-identity-content{min-height:0;gap:12px}}
