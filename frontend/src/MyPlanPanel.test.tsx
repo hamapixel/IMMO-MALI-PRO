@@ -36,3 +36,17 @@ it('rejects unsafe checkout destinations',()=>{
  expect(safeCheckout('javascript:alert(1)')).toBeNull();
  expect(safeCheckout('https://pay.saspay.me/checkout/1')).toBe('https://pay.saspay.me/checkout/1');
 });
+
+it('allows any available annual paid plan in live mode and sends the selected server-priced offer',async()=>{
+ const starter={...plan,id:2,name:'Starter',monthly_xof:5000,annual_xof:50000};
+ vi.mocked(platformGet).mockImplementation(async path=>path.startsWith('my/')?{subscription:null,effective_plan:plan,used_agents:0,used_roles:0}:{items:[starter,plan],page:1,pages:1,count:2});
+ vi.mocked(paymentGet).mockImplementation(async path=>path.includes('/live/')?{enabled:true,items:[],page:1,pages:1,count:0}:{sandbox_enabled:false,items:[],page:1,pages:1,count:0});
+ vi.mocked(paymentPost).mockResolvedValue({state:'unknown',checkout_url:null,accounting_applied:false});
+ render(<MyPlanPanel orgId="org"/>);
+ await screen.findByRole('button',{name:'Choisir avec SasPay'});
+ fireEvent.click(screen.getByRole('button',{name:'Annuel'}));
+ fireEvent.click(screen.getByRole('button',{name:'Choisir avec SasPay'}));
+ expect(paymentPost).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole('button',{name:'Payer avec SasPay'}));
+ await waitFor(()=>expect(paymentPost).toHaveBeenCalledWith('subscriptions/org/live/start/',{plan_id:2,billing:'annual',request_key:expect.any(String)}));
+});
