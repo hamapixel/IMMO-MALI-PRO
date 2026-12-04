@@ -308,3 +308,29 @@ def test_recover_existing_sandbox_session_without_creation(setup,settings,monkey
     call_command("inspect_saspay_sandbox","--recover",stdout=output)
     assert len(calls)==before
     assert SandboxCheckout.objects.count()==1
+
+
+@pytest.mark.parametrize("terminal", ["completed", "cancelled", "failed"])
+def test_sandbox_can_choose_same_plan_again_after_terminal_checkout(setup, terminal):
+    user,org,_,_,_=setup
+    plan=Plan.objects.create(name="Repeat Pro",monthly_xof=12500,annual_xof=125000,published=True)
+    alternative=Plan.objects.create(name="Alternative Premium",monthly_xof=25000,annual_xof=250000,published=True)
+    c=session(user)
+    path=ROOT+f"subscriptions/{org.pk}/prepare/"
+    payload={"plan_id":plan.pk,"billing":"annual","request_key":key()}
+    first=c.post(path,payload,format="json")
+    assert first.status_code==200
+    intent_id=first.json()["id"]
+    SandboxCheckout.objects.create(intent_id=intent_id,state=terminal)
+    other=c.post(path,{"plan_id":alternative.pk,"billing":"annual","request_key":key()},format="json")
+    assert other.status_code==200
+    SandboxCheckout.objects.create(intent_id=other.json()["id"],state="pending")
+    again=c.post(path,{**payload,"request_key":key()},format="json")
+    assert again.status_code==200,again.content
+    assert again.json()["id"]!=intent_id and again.json()["amount_xof"]==125000
+    assert PaymentIntent.objects.get(pk=intent_id).state=="expired"
+    assert SandboxCheckout.objects.get(intent_id=intent_id).state==terminal
+    assert c.post(path,payload,format="json").json()["id"]==intent_id
+    history=c.get(ROOT+f"subscriptions/{org.pk}/history/").json()["items"]
+    assert any(row["id"]==intent_id and row["checkout"]["state"]==terminal for row in history)
+    assert not Subscription.objects.exists() and not Entry.objects.exists()
