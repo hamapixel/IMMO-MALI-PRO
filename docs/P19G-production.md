@@ -32,3 +32,22 @@ Ne pas lancer cette composition comme remplacement du projet de développement. 
 
 ## Retour arrière
 Conserver l'image/commit précédent et une sauvegarde vérifiée avant migration. Revenir à une image compatible avec le schéma courant; ne pas inverser une migration ni restaurer la base active sans plan de restauration et autorisation. Tester le retour arrière en préproduction.
+
+
+## P19G-A — Vérification locale isolée (Windows)
+Depuis la racine du dépôt, lancer d'abord la construction :
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\ops\check_production.ps1 -BuildOnly
+```
+Puis, lorsque la construction est réussie :
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\ops\check_production.ps1
+```
+Le script crée le fichier privé .env.p19g.local s'il n'existe pas, avec des secrets propres à l'essai. Il utilise exclusivement le projet Docker immo-mali-p19g-check, des volumes distincts et une composition de surcharge neutralisant les paiements réels, le push et SMTP externe. Aucun port n'est publié. La construction est répétée avec le cache Docker. La vérification contrôle le build, les services, le routage API, la redirection HTTP de Django, le cookie CSRF, le Host, le worker et une restauration isolée. Elle affiche les avertissements de check --deploy sans les masquer : vérifier chacun avant ouverture. Le HTTPS est simulé uniquement au niveau de l'en-tête sur le réseau privé ; le certificat, le nettoyage des en-têtes par Traefik, les connexions et la PWA réelle via HTTPS restent à tester sur le VPS.
+Si la mémoire de Docker Desktop est insuffisante, arrêter temporairement les conteneurs de développement non utilisés (sans supprimer les volumes).
+Après vérification :
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\ops\check_production.ps1 -Stop
+```
+Cette commande arrête uniquement le projet d'essai et conserve ses volumes et le fichier .env.p19g.local. Ne jamais réutiliser ces secrets pour la production.
+Les réseaux web/jobs/data séparent la passerelle, les tâches et les données ; Coolify peut modifier les attaches réseau, donc vérifier en P19G-C que seul le frontend rejoint le réseau ingress. Les sauvegardes automatiques commencent après la disponibilité de Django (et donc après migration). La rotation locale des logs limite leur croissance, mais ne remplace pas la supervision. Le dump local n'est pas chiffré ; le chiffrement et l'export hors VPS restent une étape distincte.

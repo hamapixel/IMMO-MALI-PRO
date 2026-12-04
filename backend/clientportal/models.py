@@ -27,3 +27,18 @@ class MaintenanceRequest(models.Model):
     title = models.CharField(max_length=150)
     description = models.TextField()
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class LinkRequest(models.Model):
+    organization = models.ForeignKey("organizations.Organization", on_delete=models.PROTECT, related_name="portal_link_requests")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="portal_link_requests")
+    message = models.CharField(max_length=500, blank=True)
+    state = models.CharField(max_length=10, choices=[("pending","En attente"),("approved","Acceptée"),("rejected","Refusée")], default="pending")
+    grant = models.ForeignKey(AccessGrant, on_delete=models.PROTECT, null=True, blank=True, related_name="link_requests")
+    created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["organization","user"], condition=models.Q(state="pending"), name="portal_one_pending_request"),
+            models.CheckConstraint(condition=(models.Q(state="pending",grant__isnull=True,reviewed_at__isnull=True)|models.Q(state="approved",grant__isnull=False,reviewed_at__isnull=False)|models.Q(state="rejected",grant__isnull=True,reviewed_at__isnull=False)), name="portal_request_state"),
+        ]
