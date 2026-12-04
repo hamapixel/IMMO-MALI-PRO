@@ -69,6 +69,12 @@ CSRF_COOKIE_SAMESITE = "Lax"
 X_FRAME_OPTIONS = "DENY"
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_SSL_REDIRECT = not DEBUG
+# Enable only behind the private production gateway and a trusted HTTPS ingress.
+if not DEBUG and os.getenv("DJANGO_TRUST_PROXY", "0") == "1":
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SECURE_HSTS_SECONDS = 0 if DEBUG else int(os.getenv("DJANGO_HSTS_SECONDS", "3600"))
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+
 
 # Authentication / P02
 MFA_MASTER_KEY = os.getenv("MFA_MASTER_KEY", SECRET_KEY if DEBUG else "")
