@@ -2,7 +2,7 @@ import {apiFetch} from './sessionEvents';
 import type {Page} from './platform';
 export type {Page};
 export type Branch={id:number;name:string;city:string;address:string;is_main:boolean;active:boolean};
-export type Unit={id:number;reference:string;name:string;kind:string;status:string;rent_xof:number;sale_xof:number;area_m2:number|null;description:string};
+export type Unit={id:number;reference:string;name:string;kind:string;status:string;rent_xof:number;sale_xof:number;area_m2:number|null;description:string;bedrooms?:number|null;living_rooms?:number|null;bathroom_location?:string;bathroom_access?:string};
 export type Property=Unit&{branch:Branch;region:string;city:string;commune:string;district:string;landmark:string;latitude:string|null;longitude:string|null;container:boolean;unit_count:number;photos:number[]};
 export type Context={branches:Branch[];owner:boolean;members?:{id:number;name:string}[];usage?:{max_agencies:number;max_properties:number}};
 const root='/api/v1/properties/';

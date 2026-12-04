@@ -69,6 +69,12 @@ CSRF_COOKIE_SAMESITE = "Lax"
 X_FRAME_OPTIONS = "DENY"
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_SSL_REDIRECT = not DEBUG
+# Enable only behind the private production gateway and a trusted HTTPS ingress.
+if not DEBUG and os.getenv("DJANGO_TRUST_PROXY", "0") == "1":
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SECURE_HSTS_SECONDS = 0 if DEBUG else int(os.getenv("DJANGO_HSTS_SECONDS", "3600"))
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+
 
 # Authentication / P02
 MFA_MASTER_KEY = os.getenv("MFA_MASTER_KEY", SECRET_KEY if DEBUG else "")
@@ -95,7 +101,9 @@ DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "noreply@example.invalid")
 
 # P05 uploads: temporary files; document API enforces its own size/count limits.
 FILE_UPLOAD_MAX_MEMORY_SIZE = 0
-DATA_UPLOAD_MAX_NUMBER_FILES = 1
+# Branding needs one logo and one banner in an atomic request.
+# The individual upload endpoints retain their own file-size and count checks.
+DATA_UPLOAD_MAX_NUMBER_FILES = 2
 
 # P09: one scheduler process, hourly catch-up with organization locks.
 CELERY_BEAT_SCHEDULE = {"rent-monthly-catchup": {"task": "rentals.tasks.generate_monthly", "schedule": 3600.0}}
@@ -113,3 +121,10 @@ WEB_PUSH_PUBLIC_KEY = os.getenv("WEB_PUSH_PUBLIC_KEY","")
 WEB_PUSH_PRIVATE_KEY = os.getenv("WEB_PUSH_PRIVATE_KEY","")
 WEB_PUSH_SUBJECT = os.getenv("WEB_PUSH_SUBJECT","")
 CELERY_BEAT_SCHEDULE["notification-push"]={"task":"notifications.tasks.dispatch_push","schedule":60.0}
+
+# Live checkout is never enabled in DEBUG, and requires explicit merchant settings.
+SASPAY_LIVE_ENABLED = os.getenv("SASPAY_LIVE_ENABLED", "0") == "1"
+SASPAY_LIVE_KEY = os.getenv("SASPAY_LIVE_KEY", "")
+SASPAY_MERCHANT_ID = os.getenv("SASPAY_MERCHANT_ID", "")
+SASPAY_PUBLIC_ORIGIN = os.getenv("SASPAY_PUBLIC_ORIGIN", "")
+CELERY_BEAT_SCHEDULE["saspay-live-reconcile"] = {"task": "payments.tasks.reconcile_live", "schedule": 60.0}

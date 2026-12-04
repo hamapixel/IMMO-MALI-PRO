@@ -1,0 +1,143 @@
+# Separate deployment; never combine with the local compose.yaml.
+name: immo-mali-production
+x-backend: &backend
+  build:
+    context: ./backend
+    dockerfile: Dockerfile.production
+  restart: unless-stopped
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  environment:
+    DJANGO_DEBUG: "0"
+    DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Required}
+    MFA_MASTER_KEY: ${MFA_MASTER_KEY:?Required and distinct}
+    DJANGO_ALLOWED_HOSTS: ${IMMO_DOMAIN:?Required hostname}
+    DJANGO_TRUST_PROXY: "1"
+    DJANGO_HSTS_SECONDS: ${DJANGO_HSTS_SECONDS:-3600}
+    PUBLIC_APP_URL: https://${IMMO_DOMAIN:?Required hostname}
+    POSTGRES_HOST: db
+    POSTGRES_DB: ${POSTGRES_DB:-immo_mali}
+    POSTGRES_USER: ${POSTGRES_USER:-immo}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Required}
+    REDIS_URL: redis://redis:6379/0
+    EMAIL_HOST: ${EMAIL_HOST:?Required SMTP host}
+    EMAIL_PORT: ${EMAIL_PORT:-587}
+    EMAIL_HOST_USER: ${EMAIL_HOST_USER:?Required}
+    EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:?Required}
+    DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:?Required}
+    EMAIL_USE_TLS: "1"
+    SASPAY_SANDBOX_ENABLED: "0"
+    SASPAY_LIVE_ENABLED: ${SASPAY_LIVE_ENABLED:-0}
+    SASPAY_LIVE_KEY: ${SASPAY_LIVE_KEY:-}
+    SASPAY_MERCHANT_ID: ${SASPAY_MERCHANT_ID:-}
+    SASPAY_PUBLIC_ORIGIN: https://${IMMO_DOMAIN:?Required hostname}
+    WEB_PUSH_ENABLED: ${WEB_PUSH_ENABLED:-0}
+    WEB_PUSH_PUBLIC_KEY: ${WEB_PUSH_PUBLIC_KEY:-}
+    WEB_PUSH_PRIVATE_KEY: ${WEB_PUSH_PRIVATE_KEY:-}
+    WEB_PUSH_SUBJECT: ${WEB_PUSH_SUBJECT:-}
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-immo_mali}
+      POSTGRES_USER: ${POSTGRES_USER:-immo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Required}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server","--appendonly","yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  backend:
+    <<: *backend
+    command: ["sh","-c","python manage.py wait_for_db && python manage.py migrate --noinput && exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 2 --threads 2 --timeout 90 --access-logfile - --error-logfile -"]
+    healthcheck:
+      test: ["CMD","python","-c","import os,urllib.request; req=urllib.request.Request('http://127.0.0.1:8000/api/v1/health/ready/',headers={'Host':os.environ['DJANGO_ALLOWED_HOSTS'],'X-Forwarded-Proto':'https'}); urllib.request.urlopen(req,timeout=5)"]
+      interval: 15s
+      timeout: 7s
+      retries: 10
+      start_period: 60s
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.production
+    restart: unless-stopped
+    expose: ["80"]
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD","wget","-q","-O","/dev/null","http://127.0.0.1/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+  worker:
+    <<: *backend
+    command: ["celery","-A","config","worker","--loglevel=INFO","--concurrency=${CELERY_WORKER_CONCURRENCY:-2}","--prefetch-multiplier=1","--max-tasks-per-child=100","--max-memory-per-child=256000"]
+    stop_grace_period: 60s
+    depends_on:
+      backend:
+        condition: service_healthy
+  scheduler:
+    <<: *backend
+    command: ["celery","-A","config","beat","--loglevel=INFO","--schedule=/tmp/immo-celerybeat"]
+    depends_on:
+      backend:
+        condition: service_healthy
+  backup:
+    build:
+      context: ./ops
+      dockerfile: Dockerfile.backup
+    restart: unless-stopped
+    entrypoint: ["/bin/bash","/ops/backup.sh"]
+    command: ["loop"]
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-immo_mali}
+      POSTGRES_USER: ${POSTGRES_USER:-immo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Required}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+    volumes:
+      - backupdata:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD","/bin/bash","/ops/backup.sh","health"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 10m
+  restore-check:
+    build:
+      context: ./ops
+      dockerfile: Dockerfile.backup
+    profiles: ["restore"]
+    network_mode: none
+    entrypoint: ["/bin/bash","/ops/backup.sh"]
+    command: ["restore-check","latest"]
+    environment:
+      RESTORE_ISOLATED: "1"
+    volumes:
+      - backupdata:/backups:ro
+volumes:
+  pgdata:
+  redisdata:
+  backupdata:

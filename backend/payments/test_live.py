@@ -1,0 +1,101 @@
+import uuid
+from datetime import timedelta
+import pytest
+from django.utils import timezone
+from rentals.test_rentals import setup, session
+from platformops.models import Plan, Subscription
+from cashbook.models import Entry
+from .models import LiveSubscriptionCheckout
+from . import live
+from .tasks import reconcile_live
+
+pytestmark = pytest.mark.django_db
+ROOT = "/api/v1/payments/"
+
+
+@pytest.fixture
+def configured(settings, monkeypatch):
+    settings.DEBUG = False
+    settings.SASPAY_LIVE_ENABLED = True
+    settings.SASPAY_LIVE_KEY = "sk_live_test_placeholder"
+    settings.SASPAY_MERCHANT_ID = str(uuid.uuid4())
+    settings.SASPAY_PUBLIC_ORIGIN = "https://immo.example.com"
+    monkeypatch.setattr("payments.views.rate_allowed", lambda *args, **kwargs: True)
+    return settings.SASPAY_MERCHANT_ID
+
+
+def test_live_disabled_by_default(setup, settings, monkeypatch):
+    user, org, *_ = setup
+    settings.SASPAY_LIVE_ENABLED = False
+    monkeypatch.setattr("payments.views.rate_allowed", lambda *args, **kwargs: True)
+    c = session(user)
+    assert c.get(ROOT + f"subscriptions/{org.pk}/live/history/").json()["enabled"] is False
+    assert c.post(ROOT + f"subscriptions/{org.pk}/live/start/", {"plan_id": 1, "billing": "annual", "request_key": str(uuid.uuid4())}, format="json").status_code == 503
+    assert not LiveSubscriptionCheckout.objects.exists()
+
+
+def test_live_annual_activation_is_verified_and_idempotent(setup, configured, monkeypatch):
+    user, org, other, _, _ = setup
+    user.email = "owner@example.com"
+    user.save(update_fields=["email"])
+    plan = Plan.objects.create(name="Premium live", monthly_xof=25000, annual_xof=250000, published=True)
+    existing_end = timezone.localdate() + timedelta(days=15)
+    Subscription.objects.create(organization=org, plan=plan, starts_on=timezone.localdate(), ends_on=existing_end)
+    provider_id, txn = str(uuid.uuid4()), str(uuid.uuid4())
+    calls = []
+    remote = {}
+    def provider(path="", payload=None):
+        if payload:
+            calls.append(payload)
+            assert payload["amount"] == "250000.00"
+            assert payload["return_url"].startswith("https://immo.example.com/?payment_return=")
+            remote.update(id=provider_id, merchant=configured, currency="XOF", amount="250000.00", metadata=payload["metadata"], status="PENDING", checkout_url="https://pay.saspay.me/checkout/example")
+        return dict(remote)
+    monkeypatch.setattr(live, "provider", provider)
+    c = session(user)
+    url = ROOT + f"subscriptions/{org.pk}/live/start/"
+    payload = {"plan_id": plan.pk, "billing": "annual", "request_key": str(uuid.uuid4()), "amount_xof": 1}
+    a = c.post(url, payload, format="json")
+    assert a.status_code == 200, a.content
+    p = a.json()
+    assert p["amount_xof"] == 250000 and p["state"] == "pending" and not p["accounting_applied"]
+    assert c.post(url, payload, format="json").json()["id"] == p["id"]
+    assert c.post(url, {**payload, "request_key": str(uuid.uuid4())}, format="json").json()["id"] == p["id"]
+    assert len(calls) == 1
+    refresh = ROOT + f"live/{p['id']}/refresh/"
+    assert session(other).post(refresh, {}, format="json").status_code == 404
+    assert session(user, False).post(refresh, {}, format="json").status_code == 403
+    assert c.post(refresh, {}, format="json").json()["state"] == "pending"
+    remote.update(status="PAID", transaction=txn, paid_at=timezone.now().isoformat(), amount="1.00")
+    assert c.post(refresh, {}, format="json").status_code == 503
+    assert Subscription.objects.get(organization=org).ends_on == existing_end
+    remote["amount"] = "250000.00"
+    # Automatic server reconciliation does not depend on a browser return.
+    reconcile_live()
+    result = c.post(refresh, {}, format="json").json()
+    assert result["state"] == "completed" and result["accounting_applied"] is True
+    from dateutil.relativedelta import relativedelta
+    expected = existing_end + timedelta(days=1) + relativedelta(months=12) - timedelta(days=1)
+    assert Subscription.objects.get(organization=org).ends_on == expected
+    assert c.post(refresh, {}, format="json").json()["accounting_applied"] is True
+    assert Subscription.objects.get(organization=org).ends_on == expected
+    assert not Entry.objects.exists()
+
+
+def test_live_ambiguous_create_never_retries_provider(setup, configured, monkeypatch):
+    user, org, *_ = setup
+    user.email = "owner@example.com"
+    user.save(update_fields=["email"])
+    plan = Plan.objects.create(name="Live uncertain", monthly_xof=10000, published=True)
+    calls = []
+    def fail(*args, **kwargs):
+        calls.append(1)
+        raise live.ProviderUnavailable()
+    monkeypatch.setattr(live, "provider", fail)
+    c = session(user)
+    url = ROOT + f"subscriptions/{org.pk}/live/start/"
+    payload = {"plan_id": plan.pk, "billing": "monthly", "request_key": str(uuid.uuid4())}
+    assert c.post(url, payload, format="json").status_code == 503
+    assert c.post(url, payload, format="json").json()["state"] == "unknown"
+    assert len(calls) == 1
+    assert not Subscription.objects.filter(organization=org).exists()

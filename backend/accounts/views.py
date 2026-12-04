@@ -6,7 +6,7 @@ import uuid
 from datetime import timedelta
 
 from django.conf import settings
-from django.contrib.auth import authenticate, login, logout, get_user_model
+from django.contrib.auth import authenticate, login, logout, get_user_model, update_session_auth_hash
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError
@@ -279,3 +279,36 @@ def reset_confirm(request):
         PushDevice.objects.filter(user=user).delete()
     logout(request)
     return reply({"detail": "Mot de passe modifié. Reconnectez-vous."})
+
+
+@never_cache
+@require_POST
+@csrf_protect
+def change_password(request):
+    if not request.user.is_authenticated or not request.user.is_active or (request.user.requires_mfa and request.session.get("mfa_verified") is not True):
+        return error("Reconnectez-vous pour modifier votre mot de passe.", 403)
+    if not rate_allowed(request, "password-change", str(request.user.pk), limit=5, window=900):
+        return error("Trop de tentatives. Réessayez plus tard.", 429)
+    data = body(request)
+    current = text(data, "current_password", 128)
+    password = text(data, "new_password", 128)
+    if not password or password != text(data, "confirmation", 128):
+        return error("Les nouveaux mots de passe doivent correspondre.")
+    with transaction.atomic():
+        user = User.objects.select_for_update().get(pk=request.user.pk)
+        if not user.is_active or not constant_time_compare(user.get_session_auth_hash(), request.user.get_session_auth_hash()) or not user.check_password(current):
+            return error("Mot de passe actuel incorrect.")
+        if user.check_password(password):
+            return error("Choisissez un nouveau mot de passe différent.")
+        try:
+            validate_password(password, user)
+        except ValidationError as exc:
+            return error(" ".join(exc.messages))
+        user.set_password(password)
+        user.save(update_fields=["password"])
+        from notifications.models import PushDevice
+        PushDevice.objects.filter(user=user).delete()
+    # Rotate this authenticated session, preserving MFA and its absolute expiry.
+    # Other sessions fail Django's password-hash verification.
+    update_session_auth_hash(request, user)
+    return reply({"detail": "Mot de passe modifié. Les autres sessions ne sont plus valides."})

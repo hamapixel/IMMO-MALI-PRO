@@ -28,6 +28,7 @@ describe('P09 rent payments',()=>{
   expect(await screen.findByRole('button',{name:'Encaisser la caution'})).toBeTruthy();
   expect(screen.getByText('Reste à verser')).toBeTruthy();
   expect(screen.getByText('Reçues')).toBeTruthy();
+  fireEvent.click(screen.getByText('Soldes détaillés et autres opérations'));
   expect(screen.getByText('Utilisées')).toBeTruthy();
   expect(screen.getByText('Restituées')).toBeTruthy();
   expect(screen.getByText('Avance disponible')).toBeTruthy();
@@ -97,4 +98,29 @@ it('opens the remaining-rent filter and links to the actual confirmed receipt',a
  expect(receipt.getAttribute('href')).toBe('/api/v1/rentals/org/operations/77/receipt/?paper=a5');
  fireEvent.change(screen.getByLabelText('Format des justificatifs'),{target:{value:'a4'}});
  expect(receipt.getAttribute('href')).toContain('paper=a4');
+});
+
+
+describe('P19F compact rental balances',()=>{
+ it('distinguishes contractual advance from funds available without booking a payment',async()=>{
+  const planned={...due,lease:{...lease,advance_planned:90000},advance_balance:0};
+  setup();vi.mocked(rentGet).mockImplementation(async path=>path.includes('summary/')?{expected:35000,paid:0,remaining:35000,late:0}:page([planned]));
+  render(<RentPanel org={org}/>);
+  const card=await screen.findByRole('article');
+  const expected=within(card).getByText('Avance prévue au bail').parentElement!;
+  const available=within(card).getByText('Avance disponible').parentElement!;
+  expect(expected.querySelector('strong')?.textContent?.replace(/\s/g,'')).toBe('90000FCFA');
+  expect(available.querySelector('strong')?.textContent?.replace(/\s/g,'')).toBe('0FCFA');
+  expect(within(card).queryByRole('button',{name:/Imputer une avance/})).toBeNull();
+  expect(within(card).queryByRole('button',{name:'Page suivante'})).toBeNull();
+  expect(rentMutate).not.toHaveBeenCalled();
+ });
+ it('only offers an advance allocation against the actual available balance and remaining rent',async()=>{
+  setup();render(<RentPanel org={org}/>);
+  fireEvent.click(await screen.findByRole('button',{name:/Imputer une avance/}));
+  expect((screen.getByLabelText('Montant (FCFA)') as HTMLInputElement).value).toBe('35000');
+  expect(rentMutate).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button',{name:'Confirmer l’opération'}));
+  await waitFor(()=>expect(rentMutate).toHaveBeenCalledWith('org/leases/1/operations/',expect.objectContaining({kind:'apply',amount:35000,due_id:2,method:'internal'})));
+ });
 });

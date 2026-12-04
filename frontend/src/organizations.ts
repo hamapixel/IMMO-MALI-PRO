@@ -7,7 +7,7 @@ export type Audit={id:number;action:string;target:string;actor_id:number;created
 const base='/api/v1/organizations/';
 async function parse<T>(r:Response):Promise<T>{
  let data:unknown;
- try{data=await r.json();}catch{throw new Error('Service indisponible.');}
+ try{data=await r.json();}catch{if(r.status===413)throw new Error('Les fichiers sont trop volumineux.');if(r.status===400)throw new Error('Requête refusée. Vérifiez les fichiers sélectionnés.');throw new Error('Service indisponible (HTTP '+r.status+').');}
  if(!r.ok){
   const detail=typeof data==='object'&&data!==null&&'detail' in data?data.detail:data;
   throw new Error(typeof detail==='string'?detail:Array.isArray(detail)?detail.join(' '):'Opération refusée ou données invalides.');
@@ -22,5 +22,7 @@ export async function getOrg<T>(path:string,signal?:AbortSignal):Promise<T>{
 }
 export async function mutateOrg<T>(path:string,data:object,method:'POST'|'PATCH'='POST'):Promise<T>{
  const token=await parse<{csrfToken:string}>(await apiFetch('/api/v1/auth/csrf/',{credentials:'same-origin',cache:'no-store'}));
- return parse(await apiFetch(base+path,{method,credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRFToken':token.csrfToken},body:JSON.stringify(data)}));
+ const headers:Record<string,string>={'X-CSRFToken':token.csrfToken};
+ const multipart=data instanceof FormData;if(!multipart)headers['Content-Type']='application/json';
+ return parse(await apiFetch(base+path,{method,credentials:'same-origin',cache:'no-store',headers,body:multipart?data:JSON.stringify(data)}));
 }

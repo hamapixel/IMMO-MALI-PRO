@@ -112,3 +112,36 @@ Un échec réseau ou de résolution ne signifie pas absence de vulnérabilités.
 Le tableau de bord filtre les dates par intervalles de timestamps (bornes en heure de Bamako) et compte les locataires distincts en retard, sans modifier les droits de visibilité. Le bénéfice de performance doit être mesuré sur des données représentatives ; aucune promesse de temps de réponse.
 
 Avant publication : configuration production sans DEBUG, secrets distincts et durables, TLS et proxy de confiance, vérification Django de déploiement, audit des images et dépendances, supervision de la file Celery et de l'âge des sauvegardes, stockage chiffré hors serveur et restauration de reprise complète. La configuration Compose locale ne doit pas être exposée publiquement. L'intégration du stockage externe dépend du fournisseur et des identifiants choisis. Ne pas supprimer les volumes de développement.
+
+## P19F-A — Vitrine commerciale
+
+Routes publiques : `/accueil` (présentation), `/tarifs` (offres publiées par le superadministrateur), `/annonces` (marketplace). La racine `/` reste réservée à l'application et à la reprise de session PWA. Les liens `/?inscription=agency`, `/?inscription=owner` et `/?inscription=client` ouvrent le formulaire existant avec le profil correspondant. Les paramètres non reconnus sont ignorés. Le backend reste responsable des permissions et de la validation des comptes. La vitrine ne crée pas de compte automatiquement et n'affiche aucun chiffre client fictif ; son aperçu est illustratif.
+
+Après récupération de la branche (les fichiers index.html et scripts/check-bundle.mjs sont copiés dans l'image) :
+```powershell
+docker compose up -d --build --no-deps --force-recreate --wait frontend
+docker compose exec frontend npm test -- --maxWorkers=1
+docker compose exec frontend npm run build
+docker compose exec frontend npm audit
+```
+Ouvrir http://localhost:8040/accueil et contrôler la navigation, les trois liens d'inscription, les thèmes et l'affichage sur téléphone, tablette et PC. Les tests de rendu DOM ne remplacent pas une validation visuelle. Les métadonnées HTML de base sont génériques ; l'indexation par route et les URL canoniques dépendront du domaine de production. Aucun changement de dépendance ni de schéma de base.
+
+Le déploiement de production (P19F-B) fera l'objet d'une validation distincte : serveur applicatif de production, frontend statique et proxy API même origine, paramètres HTTPS, secrets, sauvegarde hors serveur chiffrée, vérifications de sécurité et supervision. Ne pas utiliser le compose de développement comme configuration Internet publique.
+
+## P19F — Identité professionnelle et abonnement SasPay réel (préparation)
+
+Le profil permet au fondateur de personnaliser le slogan, le logo et la bannière. Les fichiers JPEG/PNG sont limités à 2 Mio, décodés et réencodés côté serveur, stockés dans PostgreSQL et servis aux seuls membres autorisés. La personnalisation n'altère pas le nom légal, les permissions ou la validation du dossier administratif. Le mot de passe actuel et une nouvelle confirmation sont obligatoires pour changer le mot de passe ; les autres sessions deviennent invalides et les appareils push sont révoqués. Le dossier administratif conserve ses protections, notamment l'interdiction de modification après soumission/validation.
+
+### SasPay : activation réelle désactivée par défaut
+
+Le sandbox existant ne crée jamais d'abonnement réel. Le parcours réel dispose d'un modèle séparé et exige `DJANGO_DEBUG=0`, `SASPAY_LIVE_ENABLED=1`, une clé payin live secrète dans `SASPAY_LIVE_KEY`, l'identifiant marchand UUID dans `SASPAY_MERCHANT_ID` et une origine HTTPS publique dans `SASPAY_PUBLIC_ORIGIN`. Configurer ces variables dans le gestionnaire de secrets de production uniquement après validation. Ne jamais employer une clé test sur l'API live, ni coller la clé dans GitHub ou une conversation.
+
+Le prix est déterminé par le catalogue du serveur. Une seule demande réelle non résolue par organisation ; pas de nouvelle création automatique après un résultat ambigu. L'URL de retour documentée par SasPay déclenche une vérification de la transaction ; la tâche périodique vérifie les paiements en attente même si le navigateur est fermé. Vérification stricte de l'identifiant de session, marchand, devise, montant, métadonnées, identifiant de transaction et statut PAID. L'activation et la conservation de l'identifiant de transaction sont atomiques. Une modification concurrente de l'abonnement, un résultat ambigu ou une incohérence reste à rapprocher par BTDIGIT ; ne jamais forcer un abonnement à partir d'une simple capture de paiement.
+
+**Règle commerciale proposée à valider avant activation réelle** : le renouvellement du même plan prolonge sa date de fin ; un changement de plan prend effet immédiatement, conserve les jours restants d'un plan payant actif et y ajoute la durée achetée. Aucun prorata monétaire n'est calculé. Le prix du catalogue est envoyé avec une demande de frais déduits ; vérifier le réglage marchand SasPay (le prestataire peut ignorer la surcharge par session). Un abonnement futur déjà programmé nécessite un rapprochement administratif. Les loyers et ventes continuent d'être encaissés au bureau.
+
+Documentation prestataire : https://docs.saspay.me/api-reference/payments/checkout-create et https://docs.saspay.me/api-reference/payments/checkout-get. Le retour automatique est prévu en cas de succès ; en cas d'échec/annulation, le prestataire peut ne pas rediriger. Une référence locale de paiement permet aussi de reprendre la vérification après retour manuel dans le navigateur. Le rapprochement périodique (Celery beat/worker) doit être opérationnel en production. Vérifier la correspondance exacte des réponses réelles, des frais, la redirection mobile money et la reprise de session sur un environnement de préproduction avant d'autoriser de vrais encaissements. Les tests automatisés utilisent un prestataire simulé.
+
+### Vérification locale
+
+Sauvegarder avant les deux migrations additives. Reconstruire les services et exécuter `migrate`, `check`, `makemigrations --check --dry-run`, `pytest -q`, les tests frontend et le build. Ne pas activer le live en local.

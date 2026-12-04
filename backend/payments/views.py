@@ -63,3 +63,32 @@ def history(request,org_id):
         item.update(plan_id=int(plan_id),billing=billing,created_at=intent.created_at,checkout=checkout_data(session) if session else None)
         items.append(item)
     return Response({"items":items,"page":page.number,"pages":page.paginator.num_pages,"count":page.paginator.count,"sandbox_enabled":saspay.enabled()})
+
+
+from . import live
+from .models import LiveSubscriptionCheckout
+from accounts.security import rate_allowed
+
+@never_cache
+@api_view(["POST"])
+def live_start(request, org_id):
+    if not rate_allowed(request, "live-start", str(request.user.pk), limit=10, window=300):
+        return Response({"detail": "Trop de tentatives."}, status=429)
+    return Response(live.data(live.create(request, org_id, positive_id(request.data.get("plan_id")), request.data.get("billing"), request.data.get("request_key"))))
+
+@never_cache
+@api_view(["POST"])
+def live_refresh(request, payment_id):
+    p = live.owned(request, payment_id)
+    if p.state == "pending" and not rate_allowed(request, "live-refresh", str(request.user.pk), limit=30, window=60):
+        return Response({"detail": "Vérification momentanément limitée."}, status=429)
+    return Response(live.data(live.reconcile(p)))
+
+@never_cache
+@api_view(["GET"])
+def live_history(request, org_id):
+    if not Organization.objects.filter(pk=org_id, founder=request.user, active=True).exists():
+        raise NotFound()
+    qs = LiveSubscriptionCheckout.objects.filter(organization_id=org_id, payer=request.user).select_related("plan").order_by("-created_at")
+    page = Paginator(qs, 10).get_page(request.query_params.get("page", 1))
+    return Response({"enabled": live.configured(), "items": [live.data(p) for p in page], "page": page.number, "pages": page.paginator.num_pages, "count": page.paginator.count})

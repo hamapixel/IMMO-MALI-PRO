@@ -416,3 +416,293 @@ body{background:var(--canvas);color:var(--text)}.auth-panel,.workspace-card,.wor
  .premium-sidebar,.premium-workspace .workspace-button,.premium-workspace .property-primary{transition:none}
  .market-strip,.pricing-strip{scroll-behavior:auto}
 }
+
+/* P19F: public authentication typography, independent from workspace forms. */
+.auth-shell .auth-content{overflow-wrap:anywhere}
+.auth-shell .auth-content form{min-width:0}
+.auth-shell .auth-public-links{display:grid;gap:6px;border-top:1px solid var(--line);padding-top:12px;margin-top:16px}
+.auth-shell .auth-public-links>a{display:grid;grid-template-columns:18px minmax(0,1fr) 15px;align-items:center;gap:9px;padding:9px 11px;min-height:42px;border-radius:10px;background:var(--canvas);border:1px solid var(--line);color:var(--brand);font-size:13px;font-weight:650;line-height:1.45;text-decoration:none;text-align:left;transition:background .18s,border-color .18s}
+.auth-shell .auth-public-links>a>span{min-width:0;white-space:normal;overflow-wrap:anywhere}
+.auth-shell .auth-public-links>a>svg{flex:none;color:var(--accent)}
+.auth-shell .auth-public-links>a:hover{background:var(--soft);border-color:var(--accent)}
+.auth-shell .auth-public-links>a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.auth-shell .auth-footer{margin:14px 0 0;line-height:1.6}
+.auth-shell .auth-links .auth-link{display:inline-flex;align-items:center;justify-content:flex-end;line-height:1.4}
+.auth-shell .auth-content .auth-sub{line-height:1.55}
+.auth-shell .auth-security{line-height:1.5;flex-wrap:wrap;text-align:center}
+@media(max-width:600px){.auth-shell .auth-content{padding:20px 17px}.auth-shell .auth-public-links{margin-top:12px;padding-top:10px}.auth-shell .auth-public-links>a{font-size:13px;padding:9px;min-height:44px}.auth-shell .auth-security{margin-top:12px}}
+@media(prefers-reduced-motion:reduce){.auth-shell .auth-public-links>a{transition:none}}
+
+/* P19F: account profile and organization audit, using the existing theme tokens. */
+.professional-profile{display:grid;gap:18px;max-width:1120px;min-width:0}
+.professional-profile-hero{display:flex;align-items:center;gap:20px;flex-wrap:wrap;background:linear-gradient(125deg,#103d35,#17634d);color:#fff;padding:clamp(20px,3vw,32px);border-radius:20px;min-width:0;box-shadow:0 12px 30px #103d3515}
+.professional-profile-hero>.profile-avatar.large{background:#ffffff18;color:#f1d496;border:1px solid #ffffff40;width:76px;height:76px;font-size:26px}
+.professional-profile-hero>div:not(.profile-avatar){flex:1 1 160px;min-width:0}
+.professional-profile-hero small{color:#ecd297;letter-spacing:.11em;font-size:11px;font-weight:750}
+.professional-profile-hero h2{font-size:clamp(23px,3vw,32px);font-weight:800;color:white!important;line-height:1.2;margin:6px 0;overflow-wrap:anywhere}
+.professional-profile-hero p{color:#deeee7;font-size:14px;margin:0;line-height:1.5}
+.professional-profile-badge{display:inline-flex;align-items:center;gap:7px;padding:8px 12px;background:#ffffff16;border:1px solid #ffffff36;border-radius:99px;color:#fff;font-size:12px;font-weight:650;max-width:100%;overflow-wrap:anywhere}
+.professional-profile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
+.professional-profile-card{display:flex;flex-direction:column;gap:16px;margin:0;min-width:0;padding:22px;border-radius:18px}
+.professional-profile-heading{display:flex;align-items:center;gap:12px}
+.professional-profile-heading h2,.audit-panel-head h2{font-size:17px;font-weight:750;margin:0;line-height:1.4;overflow-wrap:anywhere}
+.professional-profile-card dl{display:grid;gap:0;margin:0}
+.professional-profile-card dl>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}
+.professional-profile-card dl>div:last-child{border-bottom:0}
+.professional-profile-card dt{color:var(--muted);overflow-wrap:anywhere}
+.professional-profile-card dd{margin:0;color:var(--text);font-weight:650;text-align:right;overflow-wrap:anywhere}
+.professional-mfa{display:flex;align-items:flex-start;gap:10px;padding:14px;background:var(--status-warning-bg,var(--soft));color:var(--status-warning,var(--text));border-radius:12px;line-height:1.5;font-size:13px}
+.professional-mfa[data-enabled=true]{background:var(--soft);color:var(--status-positive,var(--brand))}
+.professional-mfa>svg{flex:none}
+.professional-mfa p{margin:5px 0 0;font-size:12px;color:inherit}
+.professional-profile-shortcuts{display:grid;gap:8px}
+.professional-profile-card .professional-profile-link{display:flex;align-items:center;gap:9px;justify-content:flex-start;min-height:46px;text-align:left;text-decoration:none;white-space:normal;overflow-wrap:anywhere;transition:background .18s,border-color .18s;width:100%}
+.professional-profile-link svg{flex:none;color:var(--accent)}
+.professional-profile-link svg:last-child{margin-left:auto}
+.audit-panel{display:grid;gap:16px;min-width:0}
+.audit-panel-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.audit-panel-head>div{flex:1 1 180px;min-width:0}
+.audit-panel-head .workspace-muted{margin:5px 0 0;line-height:1.5}
+.audit-symbol{display:grid;place-items:center;width:44px;height:44px;flex:0 0 44px;border:1px solid var(--line);border-radius:12px;color:var(--accent);background:var(--soft)}
+.audit-panel .audit-entry{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,auto);align-items:center;gap:14px;padding:14px;border-radius:14px}
+.audit-entry-body{min-width:0;display:grid;gap:5px}
+.audit-entry-body h3{font-size:15px;line-height:1.4;font-weight:700;color:var(--text);margin:0;overflow-wrap:anywhere}
+.audit-entry-body p,.audit-entry time{display:flex;align-items:center;gap:6px;line-height:1.45;font-size:12px;color:var(--muted);margin:0;overflow-wrap:anywhere}
+.audit-entry-body svg,.audit-entry time svg{flex:none}
+.audit-reference{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+@media(max-width:720px){.professional-profile-grid{grid-template-columns:minmax(0,1fr);gap:12px}.professional-profile-card{padding:16px}.professional-profile-hero{gap:12px}.professional-profile-hero>.profile-avatar.large{width:62px;height:62px;font-size:22px}.audit-panel .audit-entry{grid-template-columns:38px minmax(0,1fr);gap:8px 12px}.audit-entry>.audit-symbol{width:38px;height:38px;align-self:start}.audit-entry time{grid-column:2}.audit-panel-head>.workspace-pill{white-space:normal}}
+@media(prefers-reduced-motion:reduce){.professional-profile-link{transition:none}}
+
+/* Residential configuration: compact presets, editable fields and independent doors. */
+.property-page .estate-residential{display:grid;gap:12px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--canvas)}
+.property-page .estate-residential .estate-subheading{margin:0;font-weight:750}
+.property-page .estate-residential>p{margin:0;font-size:12px;line-height:1.5}
+.property-page .estate-layout-presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.property-page .estate-layout-presets button{min-height:42px;white-space:normal;line-height:1.35;text-align:center;justify-content:center;padding:8px;overflow-wrap:anywhere}
+.property-page .estate-layout-presets button[aria-pressed=true]{background:var(--soft);border-color:var(--accent);color:var(--brand)}
+.property-page .estate-residential :is(input,select),.property-page .estate-form textarea{width:100%;min-height:44px;user-select:text}
+.property-page .estate-form textarea{min-height:105px;resize:vertical}
+.property-page .estate-units-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:12px}
+.property-page .estate-units-grid>.workspace-item{display:grid;gap:9px;padding:15px;border-radius:14px;align-content:start;min-width:0}
+.property-page .estate-unit-heading{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.property-page .estate-unit-heading>div{flex:1;min-width:0}
+.property-page .estate-unit-heading h3{margin:0;font-size:16px;overflow-wrap:anywhere}
+.property-page .estate-unit-heading p{margin:3px 0 0}
+.property-page .estate-unit-summary{font-size:14px;font-weight:650;line-height:1.5;overflow-wrap:anywhere;color:var(--brand)}
+.property-page .estate-unit-description{font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.property-page .estate-units-grid .property-price{font-size:19px;color:var(--brand)}
+.property-page .estate-units-grid .property-ref{overflow-wrap:anywhere}
+@media(max-width:480px){.property-page .estate-residential{padding:10px}.property-page .estate-residential .estate-field-grid{grid-template-columns:minmax(0,1fr)}.property-page .estate-layout-presets button{font-size:12px}.property-page .estate-units-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* P19F — property overview and independent doors; no workspace-wide changes. */
+.property-page .estate-detail{gap:16px;min-width:0}
+.estate-detail :is(h3,h4,p,dl){margin:0}
+.property-page .estate-detail-hero{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;padding:clamp(18px,3vw,28px);background:linear-gradient(125deg,#103d35,#17634d);color:#fff;border-radius:18px;min-width:0}
+.estate-hero-copy{flex:1 1 220px;min-width:0;display:grid;gap:9px}
+.property-page .estate-hero-copy h3{font-size:clamp(23px,3vw,32px);font-weight:800;color:#fff;line-height:1.2;overflow-wrap:anywhere}
+.property-page .estate-hero-copy p{display:flex;align-items:flex-start;gap:7px;color:#e1f1e9;font-size:13px;line-height:1.5}
+.estate-hero-copy svg,.estate-hero-kicker svg{flex:none;color:#edce8e}
+.estate-hero-kicker{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:12px;font-weight:650;color:#edce8e}
+.estate-status{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:5px 9px;border-radius:99px;background:var(--soft);color:var(--brand);font-size:11px;font-weight:700;line-height:1.4;overflow-wrap:anywhere}
+.estate-status::before{content:"";width:6px;height:6px;flex:none;border-radius:50%;background:currentColor}
+.estate-status[data-status=available]{background:#e0f3e9;color:#09674b}
+.estate-status[data-status=occupied]{background:#e3effb;color:#245a88}
+.estate-status[data-status=maintenance]{background:#fff0d9;color:#875313}
+.estate-status[data-status=inactive],.estate-status[data-status=sold]{background:#e5e8e6;color:#46554f}
+.estate-status[data-status=sale_locked]{background:#f1e9fa;color:#68408c}
+.estate-hero-actions{display:flex;flex-wrap:wrap;gap:8px}
+.property-page .estate-hero-actions button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;border:1px solid #ffffff55;background:#ffffff16;color:#fff;white-space:normal}
+.property-page .estate-hero-actions button:hover{background:#ffffff28}
+.estate-overview-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.estate-overview-stat{display:flex;align-items:center;gap:10px;background:var(--canvas);border:1px solid var(--line);border-radius:13px;padding:14px;min-width:0}
+.estate-overview-stat>svg{flex:none;color:var(--accent)}
+.estate-overview-stat>div{display:grid;gap:5px;min-width:0}
+.estate-overview-stat small{color:var(--muted);font-size:11px;line-height:1.4}
+.estate-overview-stat strong{font-size:clamp(14px,1.5vw,19px);font-weight:800;color:var(--brand);overflow-wrap:anywhere;line-height:1.3}
+.estate-overview-columns{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start}
+.estate-detail-block{display:grid;gap:14px;padding:16px;border:1px solid var(--line);border-radius:16px;min-width:0;background:var(--surface)}
+.estate-block-heading{display:flex;gap:10px;align-items:center;flex-wrap:wrap;min-width:0}
+.estate-block-heading>div{flex:1 1 150px;min-width:0}
+.property-page .estate-block-heading h3{font-size:16px;line-height:1.35;margin:0;font-weight:750}
+.property-page .estate-block-heading p{font-size:12px;line-height:1.45;margin-top:4px}
+.estate-detail-facts{display:grid;gap:0}
+.estate-detail-facts>div{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px;line-height:1.5}
+.estate-detail-facts dt{color:var(--muted);overflow-wrap:anywhere}
+.estate-detail-facts dd{margin:0;text-align:right;color:var(--text);font-weight:650;overflow-wrap:anywhere}
+.estate-description{display:grid;gap:5px}
+.estate-description h4{font-size:13px;color:var(--brand);font-weight:750}
+.property-page .estate-description p{white-space:pre-wrap;line-height:1.6;font-size:13px}
+.estate-reference{min-width:0;font-size:12px;color:var(--muted)}
+.estate-reference summary{cursor:pointer;color:var(--brand);font-weight:650;line-height:1.5;padding:7px 0}
+.property-page .estate-reference p{font-size:11px;overflow-wrap:anywhere;margin:5px 0}
+.estate-gallery-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.estate-gallery-tile{position:relative;min-width:0;aspect-ratio:4/3;border-radius:10px;overflow:hidden;background:var(--canvas)}
+.estate-gallery-tile:only-child{grid-column:1/-1;aspect-ratio:16/9;max-height:185px}
+.estate-gallery-tile img{display:block;width:100%;height:100%;object-fit:contain}
+.estate-photo-remove{position:absolute;top:6px;right:6px;display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--brand);cursor:pointer}
+.estate-photo-remove:disabled{opacity:.5}
+.estate-photo-empty{display:grid;justify-items:center;gap:8px;text-align:center;border:1px dashed var(--line);background:var(--canvas);padding:20px;border-radius:12px;color:var(--muted)}
+.estate-photo-empty svg{color:var(--accent)}
+.estate-photo-form{display:grid;gap:8px}
+.estate-file-picker{position:relative;display:flex;align-items:center;gap:10px;min-width:0;padding:11px;border:1px dashed var(--line);background:var(--canvas);border-radius:11px;color:var(--brand);cursor:pointer}
+.estate-file-picker>svg{flex:none;color:var(--accent)}
+.estate-file-picker>span{display:grid;gap:3px;min-width:0}
+.estate-file-picker strong{font-size:13px;overflow-wrap:anywhere}
+.estate-file-picker small{font-size:11px;color:var(--muted)}
+.estate-file-picker input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.estate-file-picker:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.estate-photo-form .property-primary{min-height:43px;width:100%}
+.estate-photo-confirm{display:grid;gap:8px}
+.estate-doors-heading .property-primary{min-height:44px;flex:none}
+.estate-doors-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch}
+.estate-door-card{display:flex;flex-direction:column;gap:12px;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--canvas);min-width:0;transition:border-color .18s,box-shadow .18s;animation:estate-door-enter .22s ease-out both}
+.estate-door-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.estate-door-top>div{flex:1;min-width:0}
+.estate-door-top h4{font-size:17px;line-height:1.35;color:var(--brand);font-weight:780;overflow-wrap:anywhere}
+.property-page .estate-door-top p{font-size:12px;margin-top:3px}
+.estate-door-price{display:grid;gap:4px;padding:12px;border-radius:11px;background:var(--soft);min-width:0}
+.estate-door-price small{font-size:11px;color:var(--muted)}
+.estate-door-price strong{font-size:21px;line-height:1.3;color:var(--brand);font-weight:800;overflow-wrap:anywhere}
+.estate-door-price strong span{font-size:12px;font-weight:550}
+.estate-door-specs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.estate-door-specs>div{display:flex;align-items:center;gap:7px;padding:9px;border:1px solid var(--line);border-radius:9px;font-size:12px;line-height:1.45;color:var(--text);min-width:0;background:var(--surface)}
+.estate-door-specs svg{flex:none;color:var(--accent)}
+.estate-door-specs span{overflow-wrap:anywhere}
+.estate-door-specs .estate-door-bath,.estate-door-specs>p{grid-column:1/-1}
+.property-page .estate-door-description{font-size:13px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.estate-door-bottom{margin-top:auto;display:grid;gap:8px}
+.estate-door-bottom .workspace-button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:42px;width:100%}
+@keyframes estate-door-enter{from{opacity:.5;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(hover:hover) and (pointer:fine){.estate-door-card:hover{border-color:var(--accent);box-shadow:0 6px 20px #103d350d}}
+@media(max-width:760px){.estate-overview-columns{grid-template-columns:minmax(0,1fr)}.estate-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.estate-detail-block{padding:14px}.estate-overview-stat{padding:12px}.estate-doors-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.property-page .estate-detail{gap:12px}.property-page .estate-detail-hero{padding:16px;gap:14px}.estate-hero-actions{width:100%}.estate-hero-actions button{flex:1 1 120px}.estate-overview-grid{gap:8px}.estate-overview-stat{padding:10px;align-items:flex-start;gap:7px}.estate-overview-stat svg{width:17px;height:17px}.estate-detail-block,.estate-door-card{padding:12px}.estate-door-top{gap:8px}.estate-doors-heading{gap:8px}.estate-doors-heading .property-primary{width:100%}.estate-gallery-tile:only-child{max-height:190px}.estate-door-price strong{font-size:20px}}
+@media(prefers-reduced-motion:reduce){.estate-door-card{transition:none;animation:none}}
+
+/* P19F: dense rent cards; financial actions and totals remain separate. */
+.rent-page .rent-compact-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px;align-items:start}
+.rent-page .rent-compact-card{display:grid;gap:10px;min-width:0;padding:13px;margin:0;align-content:start;border-radius:14px;min-height:0}
+.rent-compact-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap;min-width:0}
+.rent-compact-head .client-avatar{width:36px;height:36px;flex:0 0 36px}
+.rent-compact-identity{flex:1 1 105px;min-width:0}
+.rent-page .rent-compact-identity h3{font-size:14px;line-height:1.35;margin:0;overflow-wrap:anywhere}
+.rent-page .rent-compact-identity p{font-size:12px;margin:3px 0 0;line-height:1.4;min-height:0}
+.rent-compact-head .client-badge{max-width:100%;white-space:normal}
+.rent-page .rent-compact-date{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0;font-size:12px;line-height:1.4;min-height:0}
+.rent-compact-date svg{flex:none}
+.rent-compact-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.rent-compact-metrics>div,.rent-compact-advance>div{display:grid;gap:4px;align-content:start;min-width:0;padding:8px;border-radius:9px;background:var(--canvas)}
+.rent-compact-metrics small,.rent-compact-advance small{font-size:11px;line-height:1.3;color:var(--muted);overflow-wrap:anywhere}
+.rent-compact-metrics strong,.rent-compact-advance strong{font-size:13px;font-weight:750;line-height:1.4;color:var(--brand);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.rent-compact-metrics .rent-compact-focus{background:var(--soft)}
+.rent-compact-advance{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.rent-compact-advance>div{border:1px solid var(--line);background:var(--surface)}
+.rent-page .rent-compact-advance p{grid-column:1/-1;margin:0;font-size:11px;color:var(--muted);line-height:1.45}
+.rent-compact-account{display:grid;gap:6px;min-width:0}
+.rent-compact-account h4{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--brand);margin:0}
+.rent-compact-account h4 svg{color:var(--accent);flex:none}
+.rent-compact-actions{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.rent-page .rent-compact-actions :is(button,a){flex:1 1 120px;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:8px;font-size:12px;line-height:1.4;white-space:normal;overflow-wrap:anywhere;text-align:center;margin:0;min-width:0}
+.rent-compact-actions svg{flex:none}
+.rent-compact-more{border-top:1px solid var(--line);padding-top:5px;min-width:0}
+.rent-compact-more summary{cursor:pointer;color:var(--brand);font-weight:650;font-size:12px;line-height:1.4;padding:7px 0;overflow-wrap:anywhere}
+.rent-compact-more[open] .rent-compact-metrics{margin:5px 0 8px}
+.rent-compact-more summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:760px){.rent-page .rent-compact-grid{grid-template-columns:minmax(0,1fr);gap:10px}.rent-page .rent-compact-actions :is(button,a){min-height:44px}}
+@media(max-width:360px){.rent-page .rent-compact-card{padding:10px;gap:8px}.rent-compact-metrics>div{padding:6px}.rent-compact-metrics strong{font-size:12px}}
+
+/* P19F: compact landlord accounts; keep financial values and controls readable. */
+.payout-page .payout-compact-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px;align-items:start}
+.payout-page .payout-compact-grid .payout-card{gap:10px;padding:13px;min-height:0;min-width:0;margin:0;border-radius:14px;align-content:start}
+.payout-compact-card .payout-person{gap:9px}
+.payout-compact-card .payout-person .estate-section-icon{width:36px;height:36px;flex:0 0 36px}
+.payout-compact-card .payout-person>div{min-width:0}
+.payout-compact-card .payout-person h3{font-size:14px;line-height:1.35}
+.payout-compact-card .payout-person small{font-size:12px;overflow-wrap:anywhere}
+.payout-page .payout-compact-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.payout-page .payout-compact-metrics>div{padding:8px;gap:4px;border-radius:9px;min-width:0}
+.payout-page .payout-compact-metrics small{font-size:11px;line-height:1.35;overflow-wrap:anywhere}
+.payout-page .payout-compact-metrics strong{font-size:13px;line-height:1.4;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.payout-compact-card .payout-balance{padding:10px;gap:4px}
+.payout-compact-card .payout-balance small{font-size:11px;line-height:1.4}
+.payout-compact-card .payout-balance strong{font-size:20px}
+.payout-page .payout-compact-grid .payout-card-actions{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+.payout-page .payout-compact-grid .payout-card-actions>*{flex:1 1 130px;min-width:0;width:auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px;min-height:38px;font-size:12px;white-space:normal;line-height:1.4;text-align:center;overflow-wrap:anywhere}
+.payout-page .payout-compact-grid .payout-card-actions svg{flex:none}
+.payout-compact-more{border-top:1px solid var(--line);padding-top:5px;min-width:0}
+.payout-compact-more summary{cursor:pointer;padding:7px 0;color:var(--brand);font-size:12px;font-weight:650;line-height:1.4}
+.payout-compact-more summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.payout-compact-more[open] .payout-compact-metrics{margin:5px 0 8px}
+@media(max-width:760px){.payout-page .payout-compact-grid{grid-template-columns:minmax(0,1fr);gap:10px}.payout-page .payout-compact-grid .payout-card-actions>*{min-height:44px}}
+@media(max-width:360px){.payout-page .payout-compact-grid .payout-card{padding:10px;gap:8px}.payout-page .payout-compact-metrics>div{padding:6px}.payout-page .payout-compact-metrics strong{font-size:12px}}
+
+/* Professional identity and administrative dossier. */
+.professional-profile .agency-identity{position:relative;overflow:hidden;isolation:isolate;min-width:0;border-radius:20px;background:linear-gradient(125deg,#103d35,#17634d);color:#fff;box-shadow:0 12px 30px #103d3515}
+.agency-cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;z-index:-2}
+.agency-identity::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#103d35f5,#103d35ad);z-index:-1}
+.agency-identity-content{display:flex;align-items:center;gap:20px;flex-wrap:wrap;min-height:190px;padding:clamp(18px,4vw,34px)}
+.agency-logo{display:grid;place-items:center;flex:0 0 86px;width:86px;height:86px;background:#fff;color:#103d35;border:2px solid #e5c17d;border-radius:18px;overflow:hidden}
+.agency-logo img{width:100%;height:100%;object-fit:contain}
+.agency-identity-text{flex:1 1 150px;min-width:0}
+.agency-identity-text small{font-size:11px;font-weight:800;letter-spacing:.12em;color:#eed399}
+.professional-profile .agency-identity-text h2{font-size:clamp(23px,3.4vw,36px);line-height:1.18;margin:7px 0;color:#fff;overflow-wrap:anywhere;font-weight:800}
+.professional-profile .agency-identity-text p{font-size:14px;line-height:1.5;color:#e3f1e9;overflow-wrap:anywhere;margin:0}
+.agency-identity .agency-edit{display:inline-flex;align-items:center;gap:7px;background:#ffffff20;border-color:#ffffff70;color:#fff;min-height:44px}
+.agency-brand-form{display:grid;gap:14px;min-width:0}
+.agency-brand-form .auth-field>span,.agency-brand-form .workspace-muted{display:flex;align-items:center;gap:7px;flex-wrap:wrap;line-height:1.5}
+.agency-brand-form input[type=file]{width:100%;min-width:0;max-width:100%}
+.agency-brand-form .auth-primary{display:flex;align-items:center;justify-content:center;gap:8px}
+.agency-remove{display:flex;align-items:center;gap:8px;font-size:13px}
+.dossier-premium{display:grid;gap:16px;max-width:1250px;min-width:0}
+.dossier-hero{background:linear-gradient(120deg,#103d35,#17634d);border-radius:20px;padding:clamp(20px,4vw,32px);color:white;display:flex;justify-content:space-between;align-items:center;gap:16px}
+.dossier-hero>div{min-width:0}
+.dossier-hero small{color:#eed399;letter-spacing:.11em;font-weight:750;font-size:11px}
+.dossier-premium .dossier-hero h2{color:#fff;font-size:clamp(22px,3vw,30px);line-height:1.2;margin:8px 0;overflow-wrap:anywhere}
+.dossier-hero p{margin:0;color:#d9ebe3;line-height:1.5;font-size:14px}
+.dossier-hero>svg{color:#e9cb89;flex:none}
+.dossier-status{display:flex;gap:14px;align-items:flex-start;margin:0;padding:18px;border-radius:16px}
+.dossier-status>svg{color:var(--accent);flex:none}
+.dossier-status>div{flex:1;min-width:0;display:grid;gap:7px}
+.dossier-status h3,.dossier-status p{margin:0;overflow-wrap:anywhere}
+.dossier-status strong{color:var(--brand);font-size:17px}
+.dossier-status small{color:var(--muted);font-size:12px}
+.dossier-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px;align-items:start}
+.dossier-block{display:grid;gap:14px;margin:0;padding:20px;border-radius:16px;min-width:0}
+.dossier-block>h3{display:flex;align-items:center;gap:9px;margin:0;font-size:16px;line-height:1.4;overflow-wrap:anywhere}
+.dossier-block>h3 svg,.dossier-doc-name>svg{color:var(--accent);flex:none}
+.dossier-files{display:grid;gap:8px}
+.dossier-document{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.dossier-doc-name{display:flex;align-items:center;gap:10px;flex:1 1 120px;min-width:0}
+.dossier-doc-name>div{min-width:0}
+.dossier-doc-name h3{overflow-wrap:anywhere;font-size:14px}
+.dossier-upload{position:relative;padding:15px;border:1px dashed var(--line);border-radius:12px;background:var(--canvas);cursor:pointer;overflow:hidden}
+.dossier-upload>span{display:flex;gap:7px;align-items:center;overflow-wrap:anywhere;line-height:1.5}
+.dossier-upload input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.dossier-upload:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:760px){.dossier-columns{grid-template-columns:minmax(0,1fr)}.agency-identity-content{gap:12px;min-height:170px}.agency-logo{width:64px;height:64px;flex-basis:64px}.dossier-block{padding:15px}}
+@media(max-width:480px){.agency-identity-content{padding:16px}.agency-identity .agency-edit{width:100%;justify-content:center}.dossier-hero>svg{width:28px}.dossier-document .workspace-inline{flex-wrap:wrap}.dossier-document .workspace-inline>a{min-height:44px}}
+
+/* Commercial subscription return: unobtrusive notice, dashboard remains accessible. */
+.payment-return-alert{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;padding:16px 18px;margin-bottom:16px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--text);animation:estate-door-enter .24s ease-out both}
+.payment-return-alert>svg{flex:none;color:var(--accent)}
+.payment-return-alert>div{flex:1 1 180px;min-width:0}
+.payment-return-alert strong{font-size:16px;font-weight:750;color:var(--brand);overflow-wrap:anywhere}
+.payment-return-alert p{margin:5px 0 0;line-height:1.55;font-size:13px;overflow-wrap:anywhere}
+.payment-return-confirmed{background:var(--soft);border-color:var(--accent)}
+.payment-return-confirmed strong,.payment-return-confirmed>svg{color:var(--status-positive,var(--brand))}
+.payment-return-review,.payment-return-cancelled{border-color:var(--status-warning,var(--line))}
+.subscription-page .subscription-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px}
+.subscription-page .subscription-offer{min-width:0;border-radius:17px;padding:18px;transition:border-color .18s,box-shadow .18s}
+.subscription-page .subscription-price{overflow-wrap:anywhere;line-height:1.3}
+.subscription-page .subscription-offer .property-primary{white-space:normal;line-height:1.4;min-height:44px}
+.subscription-page .subscription-confirm p{line-height:1.6}
+@media(max-width:600px){.subscription-page .subscription-grid{grid-template-columns:minmax(0,1fr)}.subscription-page .subscription-offer{padding:15px}.subscription-page .subscription-period{width:100%}.payment-return-alert{padding:12px;gap:8px}.payment-return-alert>div{flex-basis:120px}}
+@media(prefers-reduced-motion:reduce){.payment-return-alert{animation:none}.subscription-page .subscription-offer{transition:none}}
+
+/* Show the entire uploaded cover separately from the account identity, never overlay its lettering. */
+.premium-header .profile-avatar{overflow:hidden;background:var(--surface)}
+.premium-header .profile-avatar img{display:block;width:100%;height:100%;object-fit:contain;border-radius:50%}
+.professional-profile .agency-cover{position:static;display:block;width:100%;height:auto;max-height:280px;object-fit:contain;background:#103d35}
+.professional-profile .agency-identity::before{display:none}
+.professional-profile .agency-identity-content{min-height:120px;padding:clamp(16px,3vw,26px)}
+.professional-profile .agency-identity:has(.agency-cover) .agency-identity-content{border-top:1px solid #ffffff26}
+@media(max-width:600px){.professional-profile .agency-cover{max-height:180px}.professional-profile .agency-identity-content{min-height:0;gap:12px}}

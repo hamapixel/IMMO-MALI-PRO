@@ -71,3 +71,42 @@ it('explains a blocked submission and refreshes checks after administrative appr
  await waitFor(()=>expect(screen.getByRole('button',{name:'Soumettre pour modération'})).toHaveProperty('disabled',false));
  expect(listingMutate).not.toHaveBeenCalled();
 });
+
+it('keeps the applied market filters when closing the filter panel',async()=>{
+ vi.mocked(publicGet).mockResolvedValue(page([item]));
+ render(<MarketplacePage/>);
+ await screen.findByText('Villa A');
+ fireEvent.click(screen.getByRole('button',{name:'Filtres'}));
+ fireEvent.change(screen.getByLabelText('Prix minimum (FCFA)'),{target:{value:'100000'}});
+ await waitFor(()=>expect(publicGet).toHaveBeenCalledWith(expect.stringContaining('min_price=100000'),expect.any(AbortSignal)));
+ fireEvent.click(screen.getByRole('button',{name:'Voir les résultats'}));
+ expect(screen.queryByLabelText('Prix minimum (FCFA)')).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'Filtres'}));
+ expect((screen.getByLabelText('Prix minimum (FCFA)') as HTMLInputElement).value).toBe('100000');
+});
+
+it('separates detail description, conditions and contact with a non-duplicated location',async()=>{
+ window.history.replaceState({},'','/annonces/'+ref);
+ vi.mocked(publicGet).mockResolvedValue(item);
+ render(<MarketplacePage/>);
+ expect(await screen.findByRole('heading',{name:'Villa A'})).toBeTruthy();
+ expect(screen.getByText('ACI · Bamako',{exact:true})).toBeTruthy();
+ expect(screen.getByRole('heading',{name:'Description du bien'})).toBeTruthy();
+ expect(screen.getByRole('heading',{name:'Caractéristiques et conditions'})).toBeTruthy();
+ const contact=screen.getByRole('region',{name:'Contact de l’annonceur'});
+ expect(within(contact).getByRole('heading',{name:'Agence'})).toBeTruthy();
+ expect(within(contact).getByRole('link',{name:'Appeler'}).getAttribute('href')).toBe('tel:'+item.phone);
+ expect(within(contact).getByRole('link',{name:'WhatsApp'}).getAttribute('href')).toBe('https://wa.me/'+item.phone.slice(1));
+});
+
+it('keeps mobile navigation accessible and hides pagination when there is only one page',async()=>{
+ vi.mocked(publicGet).mockResolvedValue(page([item]));
+ render(<MarketplacePage/>);
+ await screen.findByText('Villa A');
+ expect(screen.queryByRole('button',{name:'Page suivante'})).toBeNull();
+ const nav=screen.getByRole('navigation',{name:'Navigation annonces'});
+ expect(within(nav).getByRole('button',{name:'Accueil'}).getAttribute('aria-pressed')).toBe('true');
+ fireEvent.click(within(nav).getByRole('button',{name:'Recherche'}));
+ expect(within(nav).getByRole('button',{name:'Recherche'}).getAttribute('aria-pressed')).toBe('true');
+ expect(within(nav).getByRole('link',{name:'Mon espace'}).getAttribute('href')).toBe('/');
+});

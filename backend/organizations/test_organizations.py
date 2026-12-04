@@ -245,3 +245,62 @@ def test_invitation_response_is_not_cacheable(tenants):
     response = logged(a).post(url(org,"invitations/"), {"email":"private@example.com","role_ids":[org.roles.first().pk]}, format="json")
     assert response.status_code == 201
     assert "no-store" in response["Cache-Control"]
+
+
+def test_private_organization_branding(tenants, monkeypatch):
+    import io
+    from PIL import Image
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    a, b, org, outside = tenants
+    monkeypatch.setattr("organizations.branding.rate_allowed", lambda *args, **kwargs: True)
+    raw = io.BytesIO()
+    Image.new("RGB", (100, 50), "#17634d").save(raw, "PNG")
+    c = logged(a)
+    target = url(org, "branding/")
+    assert c.get(target).json()["banner"] is False
+    result = c.post(target, {"slogan": "Votre immobilier", "banner": SimpleUploadedFile("banner.png", raw.getvalue(), content_type="image/png")}, format="multipart")
+    assert result.status_code == 200, result.content
+    assert result.json()["banner"] and result.json()["slogan"] == "Votre immobilier"
+    photo = c.get(url(org, "branding/banner/"))
+    assert photo.status_code == 200 and photo["Content-Type"] == "image/jpeg"
+    assert logged(b).get(target).status_code == 404
+    assert logged(b).get(url(org, "branding/banner/")).status_code == 404
+    assert logged(a, False).get(target).status_code == 403
+    assert c.post(target, {"slogan": "X", "logo": SimpleUploadedFile("bad.png", b"not an image", content_type="image/png")}, format="multipart").status_code == 400
+    assert c.post(target, {"slogan": "Votre immobilier", "remove_banner": "true"}, format="multipart").json()["banner"] is False
+
+
+def test_branding_accepts_logo_and_banner_in_one_request(tenants, monkeypatch):
+    import io
+    from PIL import Image
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    a, _, org, _ = tenants
+    monkeypatch.setattr("organizations.branding.rate_allowed", lambda *args, **kwargs: True)
+    raw = io.BytesIO()
+    Image.new("RGB", (120, 60), "#17634d").save(raw, "PNG")
+
+    def image(name):
+        return SimpleUploadedFile(name, raw.getvalue(), content_type="image/png")
+
+    # Match the real browser authentication path, including multipart parsing during CSRF.
+    from django.conf import settings
+    assert settings.DATA_UPLOAD_MAX_NUMBER_FILES == 2
+    c = APIClient(enforce_csrf_checks=True)
+    c.force_login(a)
+    s = c.session
+    s["mfa_verified"] = True
+    s.save()
+    target = url(org, "branding/")
+    token = c.get("/api/v1/auth/csrf/").json()["csrfToken"]
+    c.credentials(HTTP_X_CSRFTOKEN=token)
+    result = c.post(target, {"slogan": "Votre immobilier", "logo": image("logo.png"), "banner": image("banner.png")}, format="multipart")
+    assert result.status_code == 200, result.content
+    assert result.json()["logo"] and result.json()["banner"]
+    for kind in ("logo", "banner"):
+        photo = c.get(url(org, f"branding/{kind}/"))
+        assert photo.status_code == 200 and photo["Content-Type"] == "image/jpeg"
+    duplicate = c.post(target, {"slogan": "Ne pas enregistrer", "logo": [image("a.png"), image("b.png")]}, format="multipart")
+    assert duplicate.status_code == 400
+    invalid = c.post(target, {"slogan": "Ne pas enregistrer", "logo": image("new.png"), "banner": SimpleUploadedFile("bad.png", b"invalid", content_type="image/png")}, format="multipart")
+    assert invalid.status_code == 400
+    assert c.get(target).json() == result.json()

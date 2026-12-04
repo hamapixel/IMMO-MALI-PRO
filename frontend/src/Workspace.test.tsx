@@ -80,3 +80,40 @@ it('loads populated property, sales and property again through the real lazy wor
  expect(screen.queryByText('Cet écran n’a pas pu s’afficher')).toBeNull();
  expect(document.querySelector('.app-loader-mark')).toBeNull();
 },25000);
+
+it('shows the actual account, organization and security with permitted profile shortcuts',async()=>{
+ vi.mocked(getOrganizations).mockResolvedValue([org]);
+ renderSpace();
+ fireEvent.click(await screen.findByRole('button',{name:'Mon profil'}));
+ expect(screen.getByRole('heading',{name:'Informations du compte'})).toBeTruthy();
+ expect(screen.getByRole('heading',{name:'Organisation active'})).toBeTruthy();
+ expect(screen.getByText('Double authentification : Activée')).toBeTruthy();
+ expect(screen.getByRole('button',{name:'Consulter mon abonnement'})).toBeTruthy();
+ expect(screen.getByRole('link',{name:'Voir les annonces publiques'}).getAttribute('href')).toBe('/annonces');
+ fireEvent.click(screen.getByRole('button',{name:'Vérifier ma connexion'}));
+ expect(await screen.findByRole('heading',{name:'Connexion et synchronisation'})).toBeTruthy();
+});
+it('does not expose founder shortcuts to collaborators in the profile',async()=>{
+ vi.mocked(getOrganizations).mockResolvedValue([{...org,is_owner:false}]);
+ renderSpace();await screen.findByText(/Accès collaborateur/);
+ fireEvent.click(screen.getByRole('button',{name:'Mon profil'}));
+ expect(screen.getByRole('heading',{name:'Informations du compte'})).toBeTruthy();
+ expect(screen.queryByRole('button',{name:'Consulter mon abonnement'})).toBeNull();
+ expect(screen.queryByRole('button',{name:'Consulter le journal d’audit'})).toBeNull();
+});
+it('translates audit actions and preserves searchable technical references',async()=>{
+ vi.mocked(getOrganizations).mockResolvedValue([org]);
+ vi.mocked(getOrg).mockImplementation(async path=>path.endsWith('/audit/')?[
+  {id:1,action:'report.exported',actor_id:1,created_at:'2026-12-03T15:00:00Z',target:'report',details:{}},
+  {id:2,action:'subscription.assigned',actor_id:2,created_at:'2026-12-03T14:00:00Z',target:'plan',details:{}},
+  {id:3,action:'verification.reviewed',actor_id:2,created_at:'2026-12-03T13:00:00Z',target:'dossier',details:{}}
+ ]:{roles:[],catalog:{}});
+ renderSpace();fireEvent.click(await screen.findByRole('button',{name:'Journal d’audit'}));
+ expect(await screen.findByText('Rapport exporté')).toBeTruthy();
+ expect(screen.getByText('Abonnement attribué')).toBeTruthy();
+ expect(screen.getByText('Décision de vérification administrative')).toBeTruthy();
+ expect(screen.getByText('BARIKA IMMO (vous)')).toBeTruthy();
+ fireEvent.change(screen.getByLabelText('Rechercher une opération'),{target:{value:'subscription.assigned'}});
+ expect(screen.getByText('Abonnement attribué')).toBeTruthy();
+ expect(screen.queryByText('Rapport exporté')).toBeNull();
+});

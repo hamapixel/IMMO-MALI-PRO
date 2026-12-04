@@ -196,3 +196,19 @@ def test_workspace_cookies_are_isolated_from_other_localhost_apps(settings):
     assert c.cookies["sessionid"].value=="foreign-session-not-owned-by-immo"
     assert c.cookies["csrftoken"].value=="x"*32
     assert c.get(BASE+"session/").json()["state"]=="anonymous"
+
+
+def test_change_password_preserves_current_session_and_invalidates_other_sessions():
+    c, other = Client(), Client()
+    assert register(c).status_code == 201
+    for browser in (c, other):
+        assert post(browser, "login/", {"identity": "70000001", "password": PASSWORD}).status_code == 200
+    new = "Another-strong-password-824!"
+    payload = {"current_password": PASSWORD, "new_password": new, "confirmation": new}
+    assert post(c, "password/change/", {**payload, "current_password": "wrong"}).status_code == 400
+    assert post(c, "password/change/", {**payload, "confirmation": "different"}).status_code == 400
+    assert post(c, "password/change/", payload).status_code == 200
+    assert c.get(BASE + "session/").json()["state"] == "authenticated"
+    assert other.get(BASE + "session/").json()["state"] == "anonymous"
+    assert User.objects.get(phone="+22370000001").check_password(new)
+    assert post(Client(), "password/change/", payload).status_code == 403
