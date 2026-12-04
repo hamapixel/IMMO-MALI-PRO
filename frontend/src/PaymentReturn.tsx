@@ -3,13 +3,14 @@ import {CheckCircle2,ShieldCheck,RefreshCw,X} from 'lucide-react';
 import {paymentPost,type LivePayment} from './subscriptionApi';
 
 function reference(){
- const value=new URLSearchParams(location.search).get('payment_return')??'';
+ let value=new URLSearchParams(location.search).get('payment_return')??'';if(!value){try{value=sessionStorage.getItem('immo-live-return')??'';}catch{/* unavailable */}}
  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)?value:'';
 }
-function clearReturn(){const url=new URL(location.href);url.searchParams.delete('payment_return');history.replaceState(history.state,'',url.pathname+url.search+url.hash);}
+function clearReturn(){try{sessionStorage.removeItem('immo-live-return');}catch{/* unavailable */}const url=new URL(location.href);url.searchParams.delete('payment_return');history.replaceState(history.state,'',url.pathname+url.search+url.hash);}
 export default function PaymentReturn({onConfirmed}:{onConfirmed:(payment:LivePayment)=>void}){
- const [id]=useState(reference),[message,setMessage]=useState(''),[status,setStatus]=useState<'pending'|'confirmed'|'review'|'cancelled'>('pending'),[visible,setVisible]=useState(true),[retry,setRetry]=useState(0);
+ const [id,setId]=useState(reference),[message,setMessage]=useState(''),[status,setStatus]=useState<'pending'|'confirmed'|'review'|'cancelled'>('pending'),[visible,setVisible]=useState(true),[retry,setRetry]=useState(0);
  const callback=useRef(onConfirmed);callback.current=onConfirmed;
+ useEffect(()=>{const resume=()=>{const value=reference();if(value){setId(value);setVisible(true);}};window.addEventListener('pageshow',resume);window.addEventListener('focus',resume);return()=>{window.removeEventListener('pageshow',resume);window.removeEventListener('focus',resume);};},[]);
  useEffect(()=>{
   if(!id||!visible)return;
   let stopped=false,timer:ReturnType<typeof setTimeout>|undefined;
