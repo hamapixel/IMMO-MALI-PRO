@@ -17,12 +17,18 @@ class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs):
         return None
 
+def probe_enabled():
+    return settings.DEBUG and not settings.SASPAY_LIVE_ENABLED and settings.SASPAY_API_KEY.startswith("sk_test_")
+
 def enabled():
-    return settings.DEBUG and settings.SASPAY_SANDBOX_ENABLED and settings.SASPAY_API_KEY.startswith("sk_test_")
+    return probe_enabled() and settings.SASPAY_SANDBOX_ENABLED and settings.SASPAY_SANDBOX_CHECKOUT_CONFIRMED
 
 def request_json(path="",payload=None):
     if not enabled():
         raise ProviderUnavailable("SasPay sandbox n’est pas configuré.")
+    return _request_json(path,payload)
+
+def _request_json(path="",payload=None):
     req=Request(BASE+path,data=json.dumps(payload).encode() if payload is not None else None,headers={"Authorization":"Bearer "+settings.SASPAY_API_KEY,"Content-Type":"application/json","Accept":"application/json"},method="POST" if payload is not None else "GET")
     try:
         with build_opener(NoRedirect()).open(req,timeout=12) as response:
@@ -33,6 +39,16 @@ def request_json(path="",payload=None):
         return data
     except (URLError,OSError,ValueError):
         raise ProviderUnavailable() from None
+
+def probe():
+    """Read-only credential check against the documented sandbox host."""
+    if not probe_enabled():
+        raise ProviderUnavailable("Utilisez une clé de test en développement, paiement réel désactivé.")
+    data=_request_json()
+    if type(data.get("count")) is not int or not isinstance(data.get("results"),list):
+        raise ProviderUnavailable("Format de liste SasPay inattendu.")
+    # Never return session data, customer details or URLs from the diagnostic.
+    return True
 
 def validate(data,intent,token=None):
     try:
@@ -46,13 +62,17 @@ def validate(data,intent,token=None):
 
 def create_invoice(intent):
     payload={"amount":f"{intent.amount_xof}.00","currency":"XOF","country":"ML","description":"IMMO MALI - Abonnement TEST","metadata":{"intent_id":str(intent.pk)}}
-    if intent.payer.email: payload["customer_email"]=intent.payer.email
+    if not intent.payer.email:
+        raise ProviderUnavailable("Une adresse e-mail est nécessaire pour SasPay.")
+    payload["customer_email"]=intent.payer.email
+    payload["customer_name"]=intent.payer.display_name or intent.organization.name
+    payload["expires_at"]=intent.expires_at.isoformat()
     data=request_json(payload=payload)
     token=validate(data,intent)
     url=data.get("checkout_url")
     if not isinstance(url,str): raise ProviderUnavailable()
     p=urlsplit(url)
-    if p.scheme!="https" or p.netloc!="pay.saspay.me" or not p.path.startswith("/checkout/") or p.query or p.fragment or data.get("status")!="PENDING":
+    if p.scheme!="https" or p.netloc!="pay.saspay.me" or not p.path.startswith("/checkout/") or p.query or p.fragment or len(url)>300 or data.get("status")!="PENDING":
         raise ProviderUnavailable()
     return token,url
 
