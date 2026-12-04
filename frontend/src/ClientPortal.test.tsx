@@ -91,7 +91,7 @@ it('shows the actual landlord balance and opens income records for entitled acco
  show();
  expect(await screen.findByText('33 250 FCFA')).toBeTruthy();
  expect(screen.getByRole('button',{name:'Mes reversements'})).toBeTruthy();
- fireEvent.click(screen.getByRole('button',{name:'Revenus',exact:true}));
+ fireEvent.click(screen.getByRole('button',{name:'Revenus'}));
  await screen.findByText('Aucun dossier enregistré.');
  expect(portalGet).toHaveBeenCalledWith('8/landlord/income/?page=1',expect.any(AbortSignal));
 });
