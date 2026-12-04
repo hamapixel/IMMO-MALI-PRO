@@ -50,6 +50,8 @@ def test_live_annual_activation_is_verified_and_idempotent(setup, configured, mo
             assert payload["amount"] == "250000.00"
             assert payload["return_url"].startswith("https://immo.example.com/?payment_return=")
             remote.update(id=provider_id, merchant=configured, currency="XOF", amount="250000.00", metadata=payload["metadata"], status="PENDING", checkout_url="https://pay.saspay.me/checkout/example")
+        if path.endswith('/status/'):
+            return {'id':remote['id'],'status':remote['status'],'transaction_id':remote.get('transaction'),'transaction_status':remote.get('transaction_status')}
         return dict(remote)
     monkeypatch.setattr(live, "provider", provider)
     c = session(user)
@@ -70,6 +72,10 @@ def test_live_annual_activation_is_verified_and_idempotent(setup, configured, mo
     assert c.post(refresh, {}, format="json").status_code == 503
     assert Subscription.objects.get(organization=org).ends_on == existing_end
     remote["amount"] = "250000.00"
+    remote["transaction_status"] = "FAILED"
+    assert c.post(refresh, {}, format="json").status_code == 503
+    assert Subscription.objects.get(organization=org).ends_on == existing_end
+    remote["transaction_status"] = "SUCCESS"
     # Automatic server reconciliation does not depend on a browser return.
     reconcile_live()
     result = c.post(refresh, {}, format="json").json()
