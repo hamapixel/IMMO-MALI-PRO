@@ -86,6 +86,7 @@ def test_sandbox_checkout_retry_and_confirmation(setup,settings,monkeypatch):
     monkeypatch.setattr(saspay,"confirm_invoice",lambda token,intent:"completed")
     confirmed=c.post(url+"refresh/",{},format="json").json()
     assert confirmed["state"]=="completed" and confirmed["accounting_applied"] is False
+    assert confirmed["amount_xof"]==12000 and confirmed["organization_id"]==str(org.pk)
     assert Subscription.objects.count()==0 and Entry.objects.count()==0
     monkeypatch.setattr(saspay,"confirm_invoice",lambda token,intent:"pending")
     assert c.post(url+"refresh/",{},format="json").json()["state"]=="completed"
