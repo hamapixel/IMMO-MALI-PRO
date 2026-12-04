@@ -15,7 +15,7 @@ describe('device controls',()=>{
  it('offers installation instructions without a native prompt',()=>{
   render(<DeviceProvider><DeviceControls/></DeviceProvider>);
   fireEvent.click(screen.getByRole('button',{name:'Installer l’application'}));
-  expect(screen.getByRole('dialog',{name:'Installer IMMO MALI PRO'})).toBeTruthy();
+  expect(screen.getByRole('dialog',{name:'Installer IMMO MALI'})).toBeTruthy();
   fireEvent.click(screen.getByRole('button',{name:'Compris'}));
   expect(screen.queryByRole('dialog')).toBeNull();
  });
