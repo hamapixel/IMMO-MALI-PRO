@@ -72,7 +72,7 @@ def plan_data(p):
 
 def subscription_data(s):
     today = timezone.localdate()
-    return {"plan_id": s.plan_id, "plan_name": s.plan.name, "starts_on": s.starts_on, "ends_on": s.ends_on,
+    return {"plan_id": s.plan_id, "plan_name": s.plan.name, "billing": s.billing or None, "starts_on": s.starts_on, "ends_on": s.ends_on,
         "status": "scheduled" if s.starts_on > today else "expired" if s.ends_on < today else "active", "plan": plan_data(s.plan)}
 
 def org_data(org):
@@ -432,7 +432,7 @@ def assign_subscription(request,org_id):
             limit = getattr(p,key)
             if limit is not None and counts[key] > limit:
                 raise ValidationError({"detail":"La formule ne couvre pas les capacités métier déjà utilisées."})
-        s,created = Subscription.objects.update_or_create(organization=org,defaults={"plan":p,"starts_on":starts,"ends_on":ends})
+        s,created = Subscription.objects.update_or_create(organization=org,defaults={"plan":p,"billing":"","starts_on":starts,"ends_on":ends})
         log(request.user,"subscription.assigned",org.pk,{"plan":p.pk,"starts_on":str(starts),"ends_on":str(ends),"reason":reason})
         audit(org,request.user,"subscription.assigned",org.pk,{"plan":p.name,"starts_on":str(starts),"ends_on":str(ends)})
         from notifications.services import owner_notice
