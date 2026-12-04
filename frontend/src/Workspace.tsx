@@ -4,8 +4,8 @@ import { Suspense, useEffect, useState, type FormEvent, type ReactNode } from 'r
 import { getOrganizations,getOrg,mutateOrg,type Organization,type Role,type Member,type Invitation,type Audit } from './organizations';
 import type { User } from './auth';
 import {AgencyIdentity,ChangePassword,OrganizationAvatar} from './AgencyIdentity';
-import PaymentReturn from './PaymentReturn';
-import SandboxPaymentReturn from './SandboxPaymentReturn';
+import PaymentReturn,{liveReturnReference} from './PaymentReturn';
+import SandboxPaymentReturn,{sandboxReturnReference} from './SandboxPaymentReturn';
 import { LayoutDashboard, Users, ShieldCheck, MailPlus, History, UserRound, Link2, RefreshCw, PanelLeftClose, PanelLeftOpen, Menu, X, LogOut, Building2, Search, ChevronLeft, ChevronRight, FileCheck, House, CreditCard, Wallet, Percent, Map, ShoppingBag, CalendarDays, Wrench, type LucideIcon } from 'lucide-react';
 import { DeviceControls, Modal } from './DeviceControls';
 import { recordServerContact, readServerContact } from './device';
@@ -53,7 +53,20 @@ function RoleChecks({roles,value,onChange}:{roles:Role[];value:number[];onChange
  return <div className="workspace-permissions">{roles.map(r=><label key={r.id} className="workspace-check"><input type="checkbox" checked={value.includes(r.id)} onChange={()=>onChange(toggle(value,r.id))}/>{r.name}</label>)}</div>;
 }
 export type WorkspaceNavigation={orgId:string;tab:string};
-export default function Workspace({user,onLogout,onReauthenticate,busy,error,initialNavigation,onNavigationChange}:{user:User;onLogout:()=>void;onReauthenticate:()=>void;busy:boolean;error:string;initialNavigation?:WorkspaceNavigation;onNavigationChange?:(v:WorkspaceNavigation)=>void}){
+type WorkspaceProps={user:User;onLogout:()=>void;onReauthenticate:()=>void;busy:boolean;error:string;initialNavigation?:WorkspaceNavigation;onNavigationChange?:(v:WorkspaceNavigation)=>void};
+function returnMode(): 'live'|'sandbox'|null {
+ return liveReturnReference()?'live':sandboxReturnReference()?'sandbox':null;
+}
+export default function Workspace(props:WorkspaceProps){
+ const [mode,setMode]=useState(returnMode);
+ const [destination,setDestination]=useState<WorkspaceNavigation|undefined>(undefined);
+ useEffect(()=>{const resume=(event:PageTransitionEvent)=>{if(event.persisted){const next=returnMode();if(next)setMode(next);}};window.addEventListener('pageshow',resume);return()=>window.removeEventListener('pageshow',resume);},[]);
+ function enter(orgId:string,tab:'home'|'my-plan'){setDestination({orgId,tab});setMode(null);}
+ if(mode)return <main className="payment-return-screen"><header className="payment-return-brand"><img src="/logo.svg" alt="" width="44" height="44"/><div><strong>IMMO MALI</strong><small>Paiement sécurisé</small></div></header>{mode==='live'?<PaymentReturn onConfirmed={p=>enter(p.organization_id,'home')} onHistory={p=>enter(p.organization_id,'my-plan')} onDismiss={()=>setMode(null)}/>:<SandboxPaymentReturn onConfirmed={p=>enter(p.organization_id,'home')} onHistory={p=>enter(p.organization_id,'my-plan')} onDismiss={()=>setMode(null)}/>}</main>;
+ return <WorkspaceContent {...props} initialNavigation={destination??props.initialNavigation}/>;
+}
+
+function WorkspaceContent({user,onLogout,onReauthenticate,busy,error,initialNavigation,onNavigationChange}:WorkspaceProps){
  const [orgs,setOrgs]=useState<Organization[]>([]);
  const [orgId,setOrgId]=useState(initialNavigation?.orgId??'');
  const [tab,setTab]=useState<Tab>(()=>initialNavigation&&Object.hasOwn(labels,initialNavigation.tab)?initialNavigation.tab as Tab:'home');
@@ -145,7 +158,7 @@ export default function Workspace({user,onLogout,onReauthenticate,busy,error,ini
    {orgs.length>1&&<label className="auth-field sidebar-select">Organisation active<select value={orgId} onChange={e=>changeOrg(e.target.value)} disabled={pending}>{orgs.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></label>}
    <p className="sidebar-label">ESPACE DE TRAVAIL</p><nav aria-label="Navigation principale">{nav.map(t=>{const Icon=icons[t];return <button key={t} type="button" title={labels[t]} aria-label={labels[t]} aria-pressed={tab===t} onClick={()=>switchTab(t)} disabled={pending}><Icon size={19}/><span>{labels[t]}</span></button>;})}</nav><div className="sidebar-footer"><ShieldCheck size={17}/><span>Une solution BTDIGIT</span></div>
   </aside>
-  <main className="workspace-main premium-main"><PaymentReturn onConfirmed={payment=>{setOrgId(payment.organization_id);switchTab('home');setRevision(n=>n+1);}} onHistory={payment=>{setOrgId(payment.organization_id);switchTab('my-plan');}}/><SandboxPaymentReturn onConfirmed={payment=>{setOrgId(payment.organization_id);switchTab('home');setRevision(n=>n+1);}} onHistory={payment=>{setOrgId(payment.organization_id);switchTab('my-plan');}}/><div className="page-heading"><div><p className="workspace-muted">{org?.name??'IMMO MALI'} / {labels[tab]}</p><h1>{tab==='home'?'Tableau de bord':labels[tab]}</h1></div>{org&&<span className="workspace-pill">{org.is_owner?'Administrateur':'Collaborateur'}</span>}</div>
+  <main className="workspace-main premium-main"><div className="page-heading"><div><p className="workspace-muted">{org?.name??'IMMO MALI'} / {labels[tab]}</p><h1>{tab==='home'?'Tableau de bord':labels[tab]}</h1></div>{org&&<span className="workspace-pill">{org.is_owner?'Administrateur':'Collaborateur'}</span>}</div>
   {tab==='home'&&<section className="workspace-hero"><p>Votre espace sécurisé</p><h2>Bienvenue, {user.name}</h2><p>{user.account_type==='superadmin'?'Superadministration BTDIGIT':org?.name??'Espace client'}</p></section>}
   {(error||failure)&&<p className="auth-error" role="alert">{error||failure}</p>}{failure&&!org&&!admin&&<button type="button" className="workspace-button" onClick={()=>{setFailure('');setLoading(true);setRevision(n=>n+1);}}>Réessayer les accès</button>}{message&&<p className="auth-success" role="status">{message}</p>}
   {loading?<AppLoading label="Chargement de votre espace…"/>:<AppErrorBoundary key={orgId+'-'+tab}><Suspense fallback={<AppLoading label="Chargement de la rubrique…"/>}>
