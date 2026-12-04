@@ -68,7 +68,7 @@ def verify(data, payment):
 
 
 def snapshot(sub):
-    return {} if sub is None else {"plan_id": sub.plan_id, "starts_on": sub.starts_on.isoformat(), "ends_on": sub.ends_on.isoformat()}
+    return {} if sub is None else {"plan_id": sub.plan_id, "billing": sub.billing, "starts_on": sub.starts_on.isoformat(), "ends_on": sub.ends_on.isoformat()}
 
 
 def data(p):
@@ -178,7 +178,7 @@ def reconcile(p):
                 base = sub.ends_on + timedelta(days=1) if active_paid else today
                 start = sub.starts_on if active_paid and sub.plan_id == current.plan_id else today
                 end = base + relativedelta(months=1 if current.billing == "monthly" else 12) - timedelta(days=1)
-                Subscription.objects.update_or_create(organization=org, defaults={"plan": current.plan, "starts_on": start, "ends_on": end})
+                Subscription.objects.update_or_create(organization=org, defaults={"plan": current.plan, "billing": current.billing, "starts_on": start, "ends_on": end})
                 current.transaction_id = txn
                 current.state = "completed"
                 current.applied_at = timezone.now()
