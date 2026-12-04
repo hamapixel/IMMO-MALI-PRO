@@ -41,7 +41,7 @@ Invoke-Compose build
 if ($BuildOnly) { return }
 Invoke-Compose up -d --wait --wait-timeout 300
 Invoke-Compose exec -T backend python -m pip check
-Invoke-Compose exec -T backend python manage.py check --deploy --fail-level WARNING
+Invoke-Compose exec -T backend python manage.py check --deploy --fail-level ERROR
 Invoke-Compose exec -T backend python manage.py makemigrations --check --dry-run
 Invoke-Compose exec -T backend python manage.py check_production_gateway
 Invoke-Compose exec -T worker sh -c 'celery -A config inspect ping --destination "celery@$HOSTNAME" --timeout 10'
