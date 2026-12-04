@@ -75,7 +75,7 @@ def test_sandbox_checkout_retry_and_confirmation(setup,settings,monkeypatch):
     token=str(uuid.uuid4())
     def create(intent):
         calls.append(intent.pk)
-        return token,"https://pay.saspay.me/checkout/test"
+        return token,"https://sandbox-checkout.saspay.me/checkout/test"
     monkeypatch.setattr(saspay,"create_invoice",create)
     assert session(other).post(url+"start/",{},format="json").status_code==404
     assert c.post(url+"start/",{},format="json").json()["state"]=="pending"
@@ -223,3 +223,26 @@ def test_provider_envelope_accepts_success_and_documented_bare_object():
     detail={"id":str(uuid.uuid4()),"status":"PENDING"}
     assert saspay.unwrap_response({"success":True,"code":201,"data":detail})==detail
     assert saspay.unwrap_response(detail)==detail
+
+
+@pytest.mark.parametrize("host,accepted",[
+    ("sandbox-checkout.saspay.me",True),
+    ("pay.saspay.me",False),
+    ("sandbox-checkout.saspay.me.evil.invalid",False),
+])
+def test_sandbox_checkout_host_isolated(monkeypatch,host,accepted):
+    from types import SimpleNamespace
+    intent=SimpleNamespace(pk=uuid.uuid4(),amount_xof=1000,expires_at=timezone.now()+timedelta(minutes=30),
+        payer=SimpleNamespace(email="test@example.invalid",display_name="Test"),
+        organization=SimpleNamespace(name="Test"))
+    identifier=str(uuid.uuid4())
+    url=f"https://{host}/checkout/test"
+    def response(path="",payload=None):
+        assert payload["country"]=="ML"
+        return {"id":identifier,"currency":"XOF","amount":"1000.00","metadata":{"intent_id":str(intent.pk)},"status":"PENDING","checkout_url":url}
+    monkeypatch.setattr(saspay,"request_json",response)
+    if accepted:
+        assert saspay.create_invoice(intent)==(identifier,url)
+    else:
+        with pytest.raises(saspay.ProviderUnavailable):
+            saspay.create_invoice(intent)
