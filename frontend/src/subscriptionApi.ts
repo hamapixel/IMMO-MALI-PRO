@@ -21,3 +21,5 @@ export function safeCheckout(url:string|null){
 
 export type LivePayment={id:string;organization_id:string;plan_id:number;plan_name:string;billing:Billing;amount_xof:number;state:'creating'|'unknown'|'pending'|'review'|'completed'|'cancelled';created_at:string;checkout_url:string|null;accounting_applied:boolean};
 export type LiveHistory={enabled:boolean;items:LivePayment[];page:number;pages:number;count:number};
+
+export function rememberLivePayment(id:string){try{sessionStorage.setItem('immo-live-return',id);}catch{/* browser storage unavailable */}}
