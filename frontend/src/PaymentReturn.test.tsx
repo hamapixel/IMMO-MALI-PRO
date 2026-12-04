@@ -1,0 +1,34 @@
+import {afterEach,expect,it,vi} from 'vitest';
+import {cleanup,render,screen,waitFor} from '@testing-library/react';
+import PaymentReturn from './PaymentReturn';
+import {paymentPost} from './subscriptionApi';
+vi.mock('./subscriptionApi',async original=>({...await original<typeof import('./subscriptionApi')>(),paymentPost:vi.fn()}));
+const id='12345678-1234-1234-1234-123456789abc';
+const payment={id,organization_id:'org',plan_id:1,plan_name:'Premium',billing:'annual' as const,amount_xof:250000,state:'completed' as const,created_at:'2026-12-04',checkout_url:null,accounting_applied:true};
+afterEach(()=>{cleanup();sessionStorage.clear();history.replaceState(null,'','/');vi.resetAllMocks();});
+it('confirms on return without any user click and opens the authorized dashboard',async()=>{
+ history.replaceState(null,'','/?payment_return='+id);
+ vi.mocked(paymentPost).mockResolvedValue(payment);
+ const done=vi.fn();render(<PaymentReturn onConfirmed={done}/>);
+ await screen.findByText('Paiement confirmé');
+ expect(screen.getByText(/Bienvenue ! Votre formule Premium annuelle/)).toBeTruthy();
+ expect(done).toHaveBeenCalledWith(payment);
+ expect(location.search).toBe('');
+ expect(paymentPost).toHaveBeenCalledWith('live/'+id+'/refresh/',{});
+});
+it('does not activate anything from the return URL or an unconfirmed provider result',async()=>{
+ history.replaceState(null,'','/?payment_return='+id+'&status=success');
+ vi.mocked(paymentPost).mockResolvedValue({...payment,state:'pending',accounting_applied:false});
+ const done=vi.fn();render(<PaymentReturn onConfirmed={done}/>);
+ await screen.findByText(/Confirmation du paiement en cours/);
+ expect(done).not.toHaveBeenCalled();
+ expect(screen.queryByText('Paiement confirmé')).toBeNull();
+});
+it('handles a browser return without the provider query string',async()=>{
+ sessionStorage.setItem('immo-live-return',id);
+ vi.mocked(paymentPost).mockResolvedValue({...payment,state:'review',accounting_applied:false});
+ const done=vi.fn();render(<PaymentReturn onConfirmed={done}/>);
+ await screen.findByText(/nécessite une vérification/);
+ expect(done).not.toHaveBeenCalled();
+ await waitFor(()=>expect(sessionStorage.getItem('immo-live-return')).toBeNull());
+});
