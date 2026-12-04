@@ -159,7 +159,7 @@ def test_sandbox_probe_never_posts_or_exposes_results(settings, monkeypatch):
     monkeypatch.setattr(saspay,"build_opener",lambda *args:Opener())
     output=StringIO()
     call_command("check_saspay_sandbox",stdout=output)
-    assert calls==[("https://sandbox-api.saspay.me/api/v1/checkout-sessions/","GET",None)]
+    assert calls==[("https://sandbox-api.saspay.me/api/v1/checkout-sessions/?page_size=1","GET",None)]
     assert "private@example.invalid" not in output.getvalue()
     assert "sk_test_" not in output.getvalue()
     assert not saspay.enabled()
@@ -183,3 +183,24 @@ def test_sandbox_checkout_requires_provider_confirmation_gate(settings):
     assert not saspay.enabled()
     with pytest.raises(saspay.ProviderUnavailable):
         saspay.request_json(payload={"amount":"1000.00"})
+
+
+@pytest.mark.parametrize("code",[401,403,404,429,503,302])
+def test_sandbox_probe_reports_only_http_status(settings,monkeypatch,code):
+    from io import BytesIO
+    from urllib.error import HTTPError
+    from django.core.management import call_command
+    from django.core.management.base import CommandError
+    settings.DEBUG=True
+    settings.SASPAY_API_KEY="sk_test_private"
+    settings.SASPAY_LIVE_ENABLED=False
+    class Opener:
+        def open(self,req,timeout):
+            assert req.get_method()=="GET"
+            raise HTTPError(req.full_url,code,"sk_test_private",{},BytesIO(b"private response"))
+    monkeypatch.setattr(saspay,"build_opener",lambda *args:Opener())
+    with pytest.raises(CommandError) as error:
+        call_command("check_saspay_sandbox")
+    assert f"HTTP {code}" in str(error.value)
+    assert "sk_test_private" not in str(error.value)
+    assert "private response" not in str(error.value)
