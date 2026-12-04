@@ -83,6 +83,8 @@ def test_live_annual_activation_is_verified_and_idempotent(setup, configured, mo
     from dateutil.relativedelta import relativedelta
     expected = existing_end + timedelta(days=1) + relativedelta(months=12) - timedelta(days=1)
     assert Subscription.objects.get(organization=org).ends_on == expected
+    assert Subscription.objects.get(organization=org).billing == "annual"
+    assert c.get(f"/api/v1/platform/my/{org.pk}/plan/").json()["subscription"]["billing"] == "annual"
     assert c.post(refresh, {}, format="json").json()["accounting_applied"] is True
     assert Subscription.objects.get(organization=org).ends_on == expected
     assert not Entry.objects.exists()
@@ -117,3 +119,17 @@ def test_live_transport_normalizes_success_envelope(configured, monkeypatch):
             return BytesIO(json.dumps({"success":True,"code":200,"data":{"status":"PENDING"}}).encode())
     monkeypatch.setattr(live,"build_opener",lambda *args:Opener())
     assert live.provider(str(uuid.uuid4())+"/")=={"status":"PENDING"}
+
+
+def test_live_rejects_incompatible_plan_before_provider_call(setup, configured, monkeypatch):
+    user, org, *_ = setup
+    user.email = "owner@example.com"
+    user.save(update_fields=["email"])
+    plan = Plan.objects.create(name="Insufficient capacity", monthly_xof=5000, published=True, max_roles=0)
+    def unexpected(*args, **kwargs):
+        pytest.fail("Provider must not be called for incompatible capacity")
+    monkeypatch.setattr(live, "provider", unexpected)
+    c = session(user)
+    response = c.post(ROOT+f"subscriptions/{org.pk}/live/start/", {"plan_id":plan.pk,"billing":"monthly","request_key":str(uuid.uuid4())},format="json")
+    assert response.status_code == 400
+    assert not LiveSubscriptionCheckout.objects.exists()
