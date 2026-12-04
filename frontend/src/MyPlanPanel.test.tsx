@@ -23,7 +23,7 @@ it('shows monthly and annual offers, without enabling unavailable payments',asyn
 });
 it('requires explicit confirmation before sending a server-priced request',async()=>{
  setup(true);
- vi.mocked(paymentPost).mockResolvedValueOnce({id:'intent',state:'draft'}).mockResolvedValueOnce({intent_id:'intent',state:'pending'});
+ vi.mocked(paymentPost).mockResolvedValueOnce({id:'intent',state:'draft'}).mockResolvedValueOnce({intent_id:'intent',state:'pending',checkout_url:'https://sandbox-checkout.saspay.me/checkout/test'});
  fireEvent.click(await screen.findByRole('button',{name:'Renouveler (test)'}));
  expect(paymentPost).not.toHaveBeenCalled();
  fireEvent.click(screen.getByRole('button',{name:'Confirmer le test'}));
@@ -53,4 +53,15 @@ it('allows any available annual paid plan in live mode and sends the selected se
  expect(paymentPost).not.toHaveBeenCalled();
  fireEvent.click(screen.getByRole('button',{name:'Payer avec SasPay'}));
  await waitFor(()=>expect(paymentPost).toHaveBeenCalledWith('subscriptions/org/live/start/',{plan_id:2,billing:'annual',request_key:expect.any(String)}));
+});
+
+
+it('keeps the confirmation open when sandbox creation fails',async()=>{
+ setup(true);
+ vi.mocked(paymentPost).mockResolvedValueOnce({id:'intent',state:'draft'}).mockRejectedValueOnce(new Error('Création incertaine : rapprochement manuel nécessaire.'));
+ fireEvent.click(await screen.findByRole('button',{name:'Renouveler (test)'}));
+ fireEvent.click(screen.getByRole('button',{name:'Confirmer le test'}));
+ await waitFor(()=>expect(screen.getAllByText('Création incertaine : rapprochement manuel nécessaire.').length).toBeGreaterThan(0));
+ expect(screen.getByText('Confirmer le paiement de test')).toBeTruthy();
+ expect(paymentPost).toHaveBeenCalledTimes(2);
 });
