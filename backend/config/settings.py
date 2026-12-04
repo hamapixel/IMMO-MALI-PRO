@@ -95,7 +95,9 @@ DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "noreply@example.invalid")
 
 # P05 uploads: temporary files; document API enforces its own size/count limits.
 FILE_UPLOAD_MAX_MEMORY_SIZE = 0
-DATA_UPLOAD_MAX_NUMBER_FILES = 1
+# Branding needs one logo and one banner in an atomic request.
+# The individual upload endpoints retain their own file-size and count checks.
+DATA_UPLOAD_MAX_NUMBER_FILES = 2
 
 # P09: one scheduler process, hourly catch-up with organization locks.
 CELERY_BEAT_SCHEDULE = {"rent-monthly-catchup": {"task": "rentals.tasks.generate_monthly", "schedule": 3600.0}}
