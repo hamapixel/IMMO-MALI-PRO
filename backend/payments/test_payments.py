@@ -155,7 +155,7 @@ def test_sandbox_probe_never_posts_or_exposes_results(settings, monkeypatch):
     class Opener:
         def open(self, req, timeout):
             calls.append((req.full_url, req.get_method(), req.data))
-            return BytesIO(b'{"count":1,"results":[{"customer_email":"private@example.invalid"}]}')
+            return BytesIO(b'{"success":true,"data":{"count":1,"next":null,"previous":null,"results":[{"customer_email":"private@example.invalid"}]},"code":200}')
     monkeypatch.setattr(saspay,"build_opener",lambda *args:Opener())
     output=StringIO()
     call_command("check_saspay_sandbox",stdout=output)
@@ -204,3 +204,22 @@ def test_sandbox_probe_reports_only_http_status(settings,monkeypatch,code):
     assert f"HTTP {code}" in str(error.value)
     assert "sk_test_private" not in str(error.value)
     assert "private response" not in str(error.value)
+
+
+@pytest.mark.parametrize("envelope",[
+    {"success":False,"code":200,"data":{"count":0,"results":[]}},
+    {"success":True,"code":403,"data":{"count":0,"results":[]}},
+    {"success":True,"code":200,"data":[]},
+    {"success":"true","code":200,"data":{}},
+    {"success":True,"data":{}},
+    {"success":True,"code":"200","data":{}},
+])
+def test_provider_envelope_rejects_invalid_success(envelope):
+    with pytest.raises(ValueError):
+        saspay.unwrap_response(envelope)
+
+
+def test_provider_envelope_accepts_success_and_documented_bare_object():
+    detail={"id":str(uuid.uuid4()),"status":"PENDING"}
+    assert saspay.unwrap_response({"success":True,"code":201,"data":detail})==detail
+    assert saspay.unwrap_response(detail)==detail
