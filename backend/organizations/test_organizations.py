@@ -245,3 +245,26 @@ def test_invitation_response_is_not_cacheable(tenants):
     response = logged(a).post(url(org,"invitations/"), {"email":"private@example.com","role_ids":[org.roles.first().pk]}, format="json")
     assert response.status_code == 201
     assert "no-store" in response["Cache-Control"]
+
+
+def test_private_organization_branding(tenants, monkeypatch):
+    import io
+    from PIL import Image
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    a, b, org, outside = tenants
+    monkeypatch.setattr("organizations.branding.rate_allowed", lambda *args, **kwargs: True)
+    raw = io.BytesIO()
+    Image.new("RGB", (100, 50), "#17634d").save(raw, "PNG")
+    c = logged(a)
+    target = url(org, "branding/")
+    assert c.get(target).json()["banner"] is False
+    result = c.post(target, {"slogan": "Votre immobilier", "banner": SimpleUploadedFile("banner.png", raw.getvalue(), content_type="image/png")}, format="multipart")
+    assert result.status_code == 200, result.content
+    assert result.json()["banner"] and result.json()["slogan"] == "Votre immobilier"
+    photo = c.get(url(org, "branding/banner/"))
+    assert photo.status_code == 200 and photo["Content-Type"] == "image/jpeg"
+    assert logged(b).get(target).status_code == 404
+    assert logged(b).get(url(org, "branding/banner/")).status_code == 404
+    assert logged(a, False).get(target).status_code == 403
+    assert c.post(target, {"slogan": "X", "logo": SimpleUploadedFile("bad.png", b"not an image", content_type="image/png")}, format="multipart").status_code == 400
+    assert c.post(target, {"slogan": "Votre immobilier", "remove_banner": "true"}, format="multipart").json()["banner"] is False
