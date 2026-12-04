@@ -35,3 +35,29 @@ class SandboxCheckout(models.Model):
     checked_at = models.DateTimeField(null=True,blank=True)
     class Meta:
         constraints=[models.CheckConstraint(condition=Q(state__in=["creating","unknown","pending","completed","cancelled","failed"]),name="sandbox_checkout_states")]
+
+
+class LiveSubscriptionCheckout(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    organization = models.ForeignKey("organizations.Organization", on_delete=models.PROTECT)
+    payer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    plan = models.ForeignKey("platformops.Plan", on_delete=models.PROTECT)
+    billing = models.CharField(max_length=7, choices=[("monthly", "Mensuel"), ("annual", "Annuel")])
+    amount_xof = models.PositiveBigIntegerField()
+    request_key = models.UUIDField()
+    state = models.CharField(max_length=12, default="creating")
+    provider_id = models.UUIDField(null=True, blank=True, unique=True)
+    transaction_id = models.UUIDField(null=True, blank=True, unique=True)
+    checkout_url = models.URLField(max_length=300, blank=True)
+    baseline = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+    checked_at = models.DateTimeField(null=True, blank=True)
+    applied_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["payer", "request_key"], name="live_checkout_request_key"),
+            models.UniqueConstraint(fields=["organization"], condition=Q(state__in=["creating", "unknown", "pending", "review"]), name="live_checkout_one_open_org"),
+            models.CheckConstraint(condition=Q(amount_xof__gt=0, billing__in=["monthly", "annual"]), name="live_checkout_valid_quote"),
+            models.CheckConstraint(condition=Q(state__in=["creating", "unknown", "pending", "review", "completed", "cancelled"]), name="live_checkout_valid_state"),
+        ]
