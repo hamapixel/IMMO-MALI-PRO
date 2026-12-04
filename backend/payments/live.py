@@ -113,7 +113,7 @@ def create(request, org_id, plan_id, billing, key):
     # No automatic retry of an ambiguous POST (provider does not support idempotency keys).
     try:
         result = provider(payload={"amount": f"{p.amount_xof}.00", "currency": "XOF", "country": "ML",
-                                   "description": "IMMO MALI PRO - " + p.plan.name,
+                                   "description": "IMMO MALI - " + p.plan.name,
                                    "customer_email": p.payer.email, "customer_name": p.payer.display_name or p.organization.name,
                                    "return_url": settings.SASPAY_PUBLIC_ORIGIN.rstrip("/") + "/?payment_return=" + str(p.pk),
                                    "metadata": {"intent_id": str(p.pk)}, "fee_charge_mode": "DEDUCTED",
