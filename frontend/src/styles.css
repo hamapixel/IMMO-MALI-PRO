@@ -680,3 +680,20 @@ body{background:var(--canvas);color:var(--text)}.auth-panel,.workspace-card,.wor
 .dossier-upload:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 @media(max-width:760px){.dossier-columns{grid-template-columns:minmax(0,1fr)}.agency-identity-content{gap:12px;min-height:170px}.agency-logo{width:64px;height:64px;flex-basis:64px}.dossier-block{padding:15px}}
 @media(max-width:480px){.agency-identity-content{padding:16px}.agency-identity .agency-edit{width:100%;justify-content:center}.dossier-hero>svg{width:28px}.dossier-document .workspace-inline{flex-wrap:wrap}.dossier-document .workspace-inline>a{min-height:44px}}
+
+/* Commercial subscription return: unobtrusive notice, dashboard remains accessible. */
+.payment-return-alert{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;padding:16px 18px;margin-bottom:16px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--text);animation:estate-door-enter .24s ease-out both}
+.payment-return-alert>svg{flex:none;color:var(--accent)}
+.payment-return-alert>div{flex:1 1 180px;min-width:0}
+.payment-return-alert strong{font-size:16px;font-weight:750;color:var(--brand);overflow-wrap:anywhere}
+.payment-return-alert p{margin:5px 0 0;line-height:1.55;font-size:13px;overflow-wrap:anywhere}
+.payment-return-confirmed{background:var(--soft);border-color:var(--accent)}
+.payment-return-confirmed strong,.payment-return-confirmed>svg{color:var(--status-positive,var(--brand))}
+.payment-return-review,.payment-return-cancelled{border-color:var(--status-warning,var(--line))}
+.subscription-page .subscription-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px}
+.subscription-page .subscription-offer{min-width:0;border-radius:17px;padding:18px;transition:border-color .18s,box-shadow .18s}
+.subscription-page .subscription-price{overflow-wrap:anywhere;line-height:1.3}
+.subscription-page .subscription-offer .property-primary{white-space:normal;line-height:1.4;min-height:44px}
+.subscription-page .subscription-confirm p{line-height:1.6}
+@media(max-width:600px){.subscription-page .subscription-grid{grid-template-columns:minmax(0,1fr)}.subscription-page .subscription-offer{padding:15px}.subscription-page .subscription-period{width:100%}.payment-return-alert{padding:12px;gap:8px}.payment-return-alert>div{flex-basis:120px}}
+@media(prefers-reduced-motion:reduce){.payment-return-alert{animation:none}.subscription-page .subscription-offer{transition:none}}
