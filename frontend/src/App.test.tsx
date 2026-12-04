@@ -116,7 +116,7 @@ it('keeps the three public login destinations distinct and accessible',async()=>
  const nav=await screen.findByRole('navigation',{name:'Découvrir nos services'});
  const links=Array.from(nav.querySelectorAll('a'));
  expect(links.map(a=>[a.textContent,a.getAttribute('href')])).toEqual([
-  ['Découvrir IMMO MALI PRO','/accueil'],
+  ['Découvrir IMMO MALI','/accueil'],
   ['Consulter les annonces immobilières','/annonces'],
   ['Voir les tarifs','/tarifs'],
  ]);
