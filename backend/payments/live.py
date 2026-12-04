@@ -19,7 +19,7 @@ from organizations.services import audit
 from platformops.models import Plan, Subscription
 from .models import LiveSubscriptionCheckout
 from .services import request_key
-from .saspay import NoRedirect, ProviderUnavailable
+from .saspay import NoRedirect, ProviderUnavailable, unwrap_response
 
 BASE = "https://api.saspay.me/api/v1/checkout-sessions/"
 OPEN = ("creating", "unknown", "pending", "review")
@@ -46,9 +46,7 @@ def provider(path="", payload=None):
         if len(raw) > 262144:
             raise ValueError()
         value = json.loads(raw)
-        if not isinstance(value, dict):
-            raise ValueError()
-        return value
+        return unwrap_response(value)
     except (URLError, OSError, ValueError):
         raise ProviderUnavailable("Confirmation SasPay indisponible.") from None
 
