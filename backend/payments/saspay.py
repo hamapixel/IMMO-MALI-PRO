@@ -1,9 +1,11 @@
 import json
+import socket
+import ssl
 from decimal import Decimal, InvalidOperation
 from uuid import UUID
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.parse import urlsplit
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from django.conf import settings
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -30,7 +32,11 @@ def request_json(path="",payload=None):
         raise ProviderUnavailable("SasPay sandbox n’est pas configuré.")
     return _request_json(path,payload)
 
-def _request_json(path="",payload=None):
+class ProbeError(Exception):
+    """Sanitized diagnostics, never includes provider response or credentials."""
+
+
+def _request_json(path="",payload=None,diagnostic=False):
     req=Request(BASE+path,data=json.dumps(payload).encode() if payload is not None else None,headers={"Authorization":"Bearer "+settings.SASPAY_API_KEY,"Content-Type":"application/json","Accept":"application/json"},method="POST" if payload is not None else "GET")
     try:
         with build_opener(NoRedirect()).open(req,timeout=12) as response:
@@ -39,16 +45,32 @@ def _request_json(path="",payload=None):
         data=json.loads(raw)
         if not isinstance(data,dict): raise ValueError()
         return data
-    except (URLError,OSError,ValueError):
+    except (HTTPError, URLError, OSError, ValueError) as exc:
+        if diagnostic:
+            if isinstance(exc, HTTPError):
+                message = f"HTTP {exc.code}"
+            else:
+                reason = exc.reason if isinstance(exc, URLError) else exc
+                if isinstance(reason, socket.gaierror):
+                    message = "DNS : résolution du domaine sandbox impossible"
+                elif isinstance(reason, ssl.SSLError):
+                    message = "TLS : certificat ou négociation HTTPS invalide"
+                elif isinstance(reason, TimeoutError):
+                    message = "Délai de connexion dépassé"
+                elif isinstance(exc, ValueError):
+                    message = "Réponse JSON invalide ou trop volumineuse"
+                else:
+                    message = "Connexion réseau impossible"
+            raise ProbeError(message) from None
         raise ProviderUnavailable() from None
 
 def probe():
     """Read-only credential check against the documented sandbox host."""
     if not probe_enabled():
         raise ProviderUnavailable("Utilisez une clé de test en développement, paiement réel désactivé.")
-    data=_request_json()
+    data=_request_json("?page_size=1",diagnostic=True)
     if type(data.get("count")) is not int or not isinstance(data.get("results"),list):
-        raise ProviderUnavailable("Format de liste SasPay inattendu.")
+        raise ProbeError("HTTP réussi, mais format de liste SasPay inattendu")
     # Never return session data, customer details or URLs from the diagnostic.
     return True
 
