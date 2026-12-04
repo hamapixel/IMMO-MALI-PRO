@@ -1,6 +1,6 @@
 import {apiFetch} from './sessionEvents';
 export type Billing='monthly'|'annual';
-export type Checkout={intent_id:string;organization_id:string;state:string;checkout_url:string|null;sandbox:boolean;accounting_applied:boolean};
+export type Checkout={intent_id:string;organization_id:string;amount_xof:number;state:string;checkout_url:string|null;sandbox:boolean;accounting_applied:boolean};
 export type Intent={id:string;amount_xof:number;currency:string;state:string;expires_at:string;checkout_enabled:boolean};
 export type PaymentRecord=Intent&{plan_id:number;billing:Billing;created_at:string;checkout:Checkout|null};
 export type PaymentHistory={items:PaymentRecord[];page:number;pages:number;count:number;sandbox_enabled:boolean};
