@@ -48,6 +48,9 @@ def branding(request, org_id):
     slogan = request.data.get("slogan", "")
     if not isinstance(slogan, str) or len(slogan) > 120:
         raise ValidationError("Slogan de 120 caractères maximum.")
+    # Accept only one file of each supported kind; never silently ignore extras.
+    if any(key not in ("logo", "banner") or len(files) != 1 for key, files in request.FILES.lists()):
+        raise ValidationError("Sélectionnez au maximum un logo et une bannière.")
     updates = {"slogan": slogan.strip(), "version": uuid.uuid4()}
     for key in ("logo", "banner"):
         file = request.FILES.get(key)
