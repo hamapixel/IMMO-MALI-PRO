@@ -1,6 +1,6 @@
 import {afterEach,expect,it,vi} from 'vitest';
-import {cleanup,render,screen,fireEvent,waitFor} from '@testing-library/react';
-import {AgencyIdentity,ChangePassword} from './AgencyIdentity';
+import {cleanup,render,screen,fireEvent,waitFor,act} from '@testing-library/react';
+import {AgencyIdentity,ChangePassword,OrganizationAvatar} from './AgencyIdentity';
 import {getOrg,mutateOrg} from './organizations';
 import {post} from './auth';
 vi.mock('./organizations',async original=>({...await original<typeof import('./organizations')>(),getOrg:vi.fn(),mutateOrg:vi.fn()}));
@@ -41,4 +41,17 @@ it('changes the password only after matching confirmation',async()=>{
  fireEvent.click(screen.getByRole('button',{name:'Modifier le mot de passe'}));
  await waitFor(()=>expect(post).toHaveBeenCalledWith('password/change/',{current_password:'old-password',new_password:'new-password',confirmation:'new-password'}));
  await screen.findByText('Mot de passe modifié.');
+});
+
+
+it('uses the current organization logo and immediately updates or falls back after editing',async()=>{
+ vi.mocked(getOrg).mockResolvedValue({slogan:'',logo:true,banner:false,version:'first'});
+ render(<OrganizationAvatar org={org} name={user.name}/>);
+ expect((await screen.findByAltText('Logo de l’organisation')).getAttribute('src')).toBe('/api/v1/organizations/org/branding/logo/?v=first');
+ act(()=>window.dispatchEvent(new CustomEvent('immo:branding-updated',{detail:{orgId:'other',brand:{logo:false,version:'other'}}})));
+ expect(screen.getByAltText('Logo de l’organisation')).toBeTruthy();
+ act(()=>window.dispatchEvent(new CustomEvent('immo:branding-updated',{detail:{orgId:'org',brand:{logo:true,banner:false,slogan:'',version:'second'}}})));
+ expect(screen.getByAltText('Logo de l’organisation').getAttribute('src')).toContain('v=second');
+ fireEvent.error(screen.getByAltText('Logo de l’organisation'));
+ expect(screen.getByText('BA')).toBeTruthy();
 });
