@@ -113,7 +113,7 @@ export default function AuthPage(){
    <section className="auth-panel">
     <aside className="auth-visual"><img src="/logo.svg" width="72" height="72" alt=""/><p className="auth-kicker">UNE SOLUTION BTDIGIT</p><h1>L’immobilier,<br/>autrement.</h1><p>Votre patrimoine, vos loyers et vos clients. Un espace de travail conçu pour le Mali.</p><Building2 className="auth-building" size={96} strokeWidth={1}/></aside>
     <div className="auth-content">
-     <div className="auth-brand"><img src="/logo.svg" width="46" height="46" alt=""/><div><strong>IMMO MALI PRO</strong><small>Une solution BTDIGIT</small></div></div>
+     <div className="auth-brand"><img src="/logo.svg" width="46" height="46" alt=""/><div><strong>IMMO MALI</strong><small>Une solution BTDIGIT</small></div></div>
      {error&&<p className="auth-error" role="alert">{error}</p>}
      {message&&<p className="auth-success" role="status">{message}</p>}
      {state.state==='authenticated'&&page!=='reset'?<>
@@ -132,7 +132,7 @@ export default function AuthPage(){
        :<><h2>Nouveau mot de passe</h2>{passwordField}<button className="auth-primary" disabled={busy}>Modifier le mot de passe</button></>}
      </form>}
      <nav className="auth-public-links" aria-label="Découvrir nos services">
-      <a href="/accueil"><House size={17}/><span>Découvrir IMMO MALI PRO</span><ChevronRight size={15}/></a>
+      <a href="/accueil"><House size={17}/><span>Découvrir IMMO MALI</span><ChevronRight size={15}/></a>
       <a href="/annonces"><Building2 size={17}/><span>Consulter les annonces immobilières</span><ChevronRight size={15}/></a>
       <a href="/tarifs"><Tag size={17}/><span>Voir les tarifs</span><ChevronRight size={15}/></a>
      </nav><div className="auth-security"><LockKeyhole size={14}/> Connexion sécurisée · BTDIGIT</div>
