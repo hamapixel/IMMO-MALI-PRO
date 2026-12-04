@@ -139,3 +139,47 @@ def test_subscription_history_is_private(setup):
     assert "request_key" not in row
     assert session(other).get(path+"history/").status_code==404
     assert session(other).get(ROOT+f"subscriptions/{outside.pk}/history/").json()["count"]==0
+
+
+def test_sandbox_probe_never_posts_or_exposes_results(settings, monkeypatch):
+    from io import BytesIO
+    from django.core.management import call_command
+    from django.core.management.base import CommandError
+    from io import StringIO
+    settings.DEBUG=True
+    settings.SASPAY_API_KEY="sk_test_example"
+    settings.SASPAY_LIVE_ENABLED=False
+    settings.SASPAY_SANDBOX_ENABLED=False
+    settings.SASPAY_SANDBOX_CHECKOUT_CONFIRMED=False
+    calls=[]
+    class Opener:
+        def open(self, req, timeout):
+            calls.append((req.full_url, req.get_method(), req.data))
+            return BytesIO(b'{"count":1,"results":[{"customer_email":"private@example.invalid"}]}')
+    monkeypatch.setattr(saspay,"build_opener",lambda *args:Opener())
+    output=StringIO()
+    call_command("check_saspay_sandbox",stdout=output)
+    assert calls==[("https://sandbox-api.saspay.me/api/v1/checkout-sessions/","GET",None)]
+    assert "private@example.invalid" not in output.getvalue()
+    assert "sk_test_" not in output.getvalue()
+    assert not saspay.enabled()
+    settings.SASPAY_SANDBOX_ENABLED=True
+    assert not saspay.enabled()
+    settings.SASPAY_SANDBOX_CHECKOUT_CONFIRMED=True
+    assert saspay.enabled()
+    settings.SASPAY_LIVE_ENABLED=True
+    assert not saspay.enabled()
+    with pytest.raises(CommandError):
+        call_command("check_saspay_sandbox")
+    assert len(calls)==1
+
+
+def test_sandbox_checkout_requires_provider_confirmation_gate(settings):
+    settings.DEBUG=True
+    settings.SASPAY_API_KEY="sk_test_example"
+    settings.SASPAY_LIVE_ENABLED=False
+    settings.SASPAY_SANDBOX_ENABLED=True
+    settings.SASPAY_SANDBOX_CHECKOUT_CONFIRMED=False
+    assert not saspay.enabled()
+    with pytest.raises(saspay.ProviderUnavailable):
+        saspay.request_json(payload={"amount":"1000.00"})
