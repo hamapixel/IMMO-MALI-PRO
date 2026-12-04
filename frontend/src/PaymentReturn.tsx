@@ -3,7 +3,8 @@ import {CheckCircle2,ShieldCheck,RefreshCw,X} from 'lucide-react';
 import {paymentPost,type LivePayment} from './subscriptionApi';
 
 function reference(){
- let value=new URLSearchParams(location.search).get('payment_return')??'';if(!value){try{value=sessionStorage.getItem('immo-live-return')??'';}catch{/* unavailable */}}
+ const params=new URLSearchParams(location.search);if(params.has('sandbox_return'))return '';
+ let value=params.get('payment_return')??'';if(!value){try{value=sessionStorage.getItem('immo-live-return')??'';}catch{/* unavailable */}}
  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)?value:'';
 }
 function clearReturn(){try{sessionStorage.removeItem('immo-live-return');}catch{/* unavailable */}const url=new URL(location.href);url.searchParams.delete('payment_return');history.replaceState(history.state,'',url.pathname+url.search+url.hash);}
