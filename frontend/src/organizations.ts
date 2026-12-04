@@ -22,5 +22,7 @@ export async function getOrg<T>(path:string,signal?:AbortSignal):Promise<T>{
 }
 export async function mutateOrg<T>(path:string,data:object,method:'POST'|'PATCH'='POST'):Promise<T>{
  const token=await parse<{csrfToken:string}>(await apiFetch('/api/v1/auth/csrf/',{credentials:'same-origin',cache:'no-store'}));
- return parse(await apiFetch(base+path,{method,credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRFToken':token.csrfToken},body:JSON.stringify(data)}));
+ const headers:Record<string,string>={'X-CSRFToken':token.csrfToken};
+ const multipart=data instanceof FormData;if(!multipart)headers['Content-Type']='application/json';
+ return parse(await apiFetch(base+path,{method,credentials:'same-origin',cache:'no-store',headers,body:multipart?data:JSON.stringify(data)}));
 }
