@@ -13,6 +13,9 @@ it('automatically verifies sandbox return and displays the distinct success mess
  await screen.findByText('Paiement de test confirmé');
  expect(screen.getByText(/abonnement réel reste inchangé/)).toBeTruthy();
  expect(paymentPost).toHaveBeenCalledWith('intents/'+id+'/sandbox/refresh/',{});
+ expect(done).not.toHaveBeenCalled();
+ expect(location.search).toContain('sandbox_return');
+ fireEvent.click(screen.getByRole('button',{name:'Accéder à mon logiciel'}));
  expect(done).toHaveBeenCalledWith(result);
  expect(location.search).toBe('');
 });
@@ -47,6 +50,8 @@ it('shows verified amount and lets the user open the payment history',async()=>{
  expect(await screen.findByText(/5\s000 FCFA/)).toBeTruthy();
  fireEvent.click(screen.getByRole('button',{name:'Vérifier mon paiement'}));
  expect(viewHistory).toHaveBeenCalledWith(result);
+ expect(done).not.toHaveBeenCalled();
+ expect(location.search).toBe('');
  expect(screen.queryByRole('dialog')).toBeNull();
  expect(paymentPost).toHaveBeenCalledTimes(1);
 });
