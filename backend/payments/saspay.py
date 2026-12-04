@@ -27,6 +27,17 @@ def probe_enabled():
 def enabled():
     return probe_enabled() and settings.SASPAY_SANDBOX_ENABLED and settings.SASPAY_SANDBOX_CHECKOUT_CONFIRMED
 
+def unwrap_response(data):
+    """Accept the documented bare object or the observed SasPay success envelope."""
+    if not isinstance(data, dict):
+        raise ValueError("Invalid provider object")
+    if any(k in data for k in ("success", "data", "code")):
+        if data.get("success") is not True or type(data.get("code")) is not int or not 200 <= data["code"] < 300 or not isinstance(data.get("data"), dict):
+            raise ValueError("Invalid provider envelope")
+        return data["data"]
+    return data
+
+
 def request_json(path="",payload=None):
     if not enabled():
         raise ProviderUnavailable("SasPay sandbox n’est pas configuré.")
@@ -43,8 +54,7 @@ def _request_json(path="",payload=None,diagnostic=False):
             raw=response.read(262145)
         if len(raw)>262144: raise ValueError()
         data=json.loads(raw)
-        if not isinstance(data,dict): raise ValueError()
-        return data
+        return unwrap_response(data)
     except (HTTPError, URLError, OSError, ValueError) as exc:
         if diagnostic:
             if isinstance(exc, HTTPError):
