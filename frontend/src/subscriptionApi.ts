@@ -15,8 +15,8 @@ export async function paymentPost<T>(path:string,payload:object){
  return parse<T>(await apiFetch('/api/v1/payments/'+path,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRFToken':csrf.csrfToken},body:JSON.stringify(payload)}));
 }
 export function safeCheckout(url:string|null,mode:'live'|'sandbox'='live'){
- if(!url)return null;
- try{const u=new URL(url);return u.protocol==='https:'&&u.host===(mode==='sandbox'?'sandbox-checkout.saspay.me':'pay.saspay.me')&&!u.username&&!u.password&&!u.search&&!u.hash&&u.pathname.startsWith('/checkout/')?u.href:null;}catch{return null;}
+ if(!url||url.length>300||/[\\\s\u0000-\u001f\u007f]/.test(url))return null;
+ try{const u=new URL(url);return u.protocol==='https:'&&u.host===(mode==='sandbox'?'sandbox-checkout.saspay.me':'pay.saspay.me')&&!u.username&&!u.password&&!u.search&&!u.hash&&(mode==='sandbox'?u.pathname!=='/':u.pathname.startsWith('/checkout/'))?u.href:null;}catch{return null;}
 }
 
 export type LivePayment={id:string;organization_id:string;plan_id:number;plan_name:string;billing:Billing;amount_xof:number;state:'creating'|'unknown'|'pending'|'review'|'completed'|'cancelled';created_at:string;checkout_url:string|null;accounting_applied:boolean};
