@@ -40,6 +40,6 @@ export default function LandingPage(){
    <section className="commercial-band"><div><Smartphone size={30}/><h2>Votre bureau vous accompagne.</h2><p>Installez l’application sur un appareil compatible et retrouvez votre espace en ligne. Les opérations métier nécessitent une connexion au serveur.</p></div><div><ShieldCheck size={30}/><h2>Des accès maîtrisés.</h2><p>Double authentification pour les comptes professionnels, droits par rôle et séparation des organisations.</p></div></section>
    <section className="commercial-cta"><div><h2>Prêt à organiser votre activité ?</h2><p>Consultez les formules publiées et choisissez celle qui correspond à vos besoins.</p></div><a className="commercial-button commercial-button-primary" href="/tarifs">Voir les offres <ArrowRight size={18}/></a></section>
   </main>
-  <footer className="commercial-footer"><a className="commercial-brand" href="/accueil"><img src="/logo.svg" alt="" width="36" height="36"/><span><strong>IMMO MALI PRO</strong><small>Une solution BTDIGIT</small></span></a><nav aria-label="Liens de pied de page"><a href="/tarifs">Tarifs</a><a href="/annonces">Annonces</a><a href="/">Connexion</a></nav></footer>
+  <footer className="commercial-footer"><a className="commercial-brand" href="/accueil"><img src="/logo.svg" alt="" width="36" height="36"/><span><strong>IMMO MALI</strong><small>Une solution BTDIGIT</small></span></a><nav aria-label="Liens de pied de page"><a href="/tarifs">Tarifs</a><a href="/annonces">Annonces</a><a href="/">Connexion</a></nav></footer>
  </div>;
 }
