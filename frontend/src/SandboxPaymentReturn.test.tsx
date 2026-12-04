@@ -1,10 +1,10 @@
 import {afterEach,expect,it,vi} from 'vitest';
-import {cleanup,render,screen} from '@testing-library/react';
+import {cleanup,render,screen,fireEvent} from '@testing-library/react';
 import SandboxPaymentReturn from './SandboxPaymentReturn';
 import {paymentPost} from './subscriptionApi';
 vi.mock('./subscriptionApi',async original=>({...await original<typeof import('./subscriptionApi')>(),paymentPost:vi.fn()}));
 const id='12345678-1234-1234-1234-123456789abc';
-const result={intent_id:id,organization_id:'org',state:'completed',sandbox:true,accounting_applied:false,checkout_url:null};
+const result={intent_id:id,organization_id:'org',amount_xof:5000,state:'completed',sandbox:true,accounting_applied:false,checkout_url:null};
 afterEach(()=>{cleanup();sessionStorage.clear();history.replaceState(null,'','/');vi.resetAllMocks();});
 it('automatically verifies sandbox return and displays the distinct success message',async()=>{
  history.replaceState(null,'','/?sandbox_return='+id);
@@ -35,4 +35,18 @@ it('does not process a live return with a stale sandbox reference',()=>{
  sessionStorage.setItem('immo-sandbox-return',id);
  render(<SandboxPaymentReturn onConfirmed={vi.fn()}/>);
  expect(paymentPost).not.toHaveBeenCalled();
+});
+
+
+it('shows verified amount and lets the user open the payment history',async()=>{
+ history.replaceState(null,'','/?sandbox_return='+id);
+ vi.mocked(paymentPost).mockResolvedValue(result);
+ const done=vi.fn(),viewHistory=vi.fn();
+ render(<SandboxPaymentReturn onConfirmed={done} onHistory={viewHistory}/>);
+ await screen.findByRole('dialog',{name:'Confirmation SasPay'});
+ expect(await screen.findByText(/5\s000 FCFA/)).toBeTruthy();
+ fireEvent.click(screen.getByRole('button',{name:'Vérifier mon paiement'}));
+ expect(viewHistory).toHaveBeenCalledWith(result);
+ expect(screen.queryByRole('dialog')).toBeNull();
+ expect(paymentPost).toHaveBeenCalledTimes(1);
 });
