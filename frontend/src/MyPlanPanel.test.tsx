@@ -38,6 +38,8 @@ it('rejects unsafe checkout destinations',()=>{
  expect(safeCheckout('https://pay.saspay.me/checkout/1','sandbox')).toBeNull();
  expect(safeCheckout('https://sandbox-checkout.saspay.me/checkout/1','sandbox')).toBe('https://sandbox-checkout.saspay.me/checkout/1');
  expect(safeCheckout('https://sandbox-checkout.saspay.me/checkout/1')).toBeNull();
+ expect(safeCheckout('https://sandbox-checkout.saspay.me/example-slug','sandbox')).toBe('https://sandbox-checkout.saspay.me/example-slug');
+ expect(safeCheckout('https://sandbox-checkout.saspay.me/','sandbox')).toBeNull();
  expect(safeCheckout('https://sandbox-checkout.saspay.me.evil.invalid/checkout/1','sandbox')).toBeNull();
 });
 
