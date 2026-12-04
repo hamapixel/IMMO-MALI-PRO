@@ -7,6 +7,20 @@ import {Modal} from './DeviceControls';
 type Brand={slogan:string;logo:boolean;banner:boolean;version:string};
 const empty:Brand={slogan:'',logo:false,banner:false,version:''};
 const imageUrl=(id:string,kind:string,version:string)=>'/api/v1/organizations/'+id+'/branding/'+kind+'/?v='+encodeURIComponent(version);
+export function OrganizationAvatar({org,name}:{org?:Organization;name:string}){
+ const [brand,setBrand]=useState<Brand|null>(null),[failed,setFailed]=useState(false);
+ useEffect(()=>{
+  const abort=new AbortController();
+  setBrand(null);setFailed(false);
+  if(!org)return;
+  let updated=false;
+  const receive=(event:Event)=>{const detail=(event as CustomEvent<{orgId:string;brand:Brand}>).detail;if(detail?.orgId===org.id){updated=true;setBrand(detail.brand);setFailed(false);}};
+  window.addEventListener('immo:branding-updated',receive);
+  Promise.resolve(getOrg<Brand>(org.id+'/branding/',abort.signal)).then(value=>{if(!abort.signal.aborted&&!updated&&value&&typeof value.logo==='boolean')setBrand(value);}).catch(()=>{});
+  return()=>{abort.abort();window.removeEventListener('immo:branding-updated',receive);};
+ },[org?.id]);
+ return <span className="profile-avatar">{org&&brand?.logo&&!failed?<img src={imageUrl(org.id,'logo',brand.version)} alt="Logo de l’organisation" onError={()=>setFailed(true)}/>:name.slice(0,2).toUpperCase()}</span>;
+}
 export function AgencyIdentity({org,user}:{org?:Organization;user:User}){
  const [brand,setBrand]=useState<Brand>(empty),[edit,setEdit]=useState(false),[slogan,setSlogan]=useState(''),[logo,setLogo]=useState<File|null>(null),[banner,setBanner]=useState<File|null>(null),[removeLogo,setRemoveLogo]=useState(false),[removeBanner,setRemoveBanner]=useState(false);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
@@ -15,7 +29,7 @@ export function AgencyIdentity({org,user}:{org?:Organization;user:User}){
  function start(){setSlogan(brand.slogan);setLogo(null);setBanner(null);setRemoveLogo(false);setRemoveBanner(false);setError('');setMessage('');setEdit(true);}
  async function save(e:FormEvent){e.preventDefault();if(!org?.is_owner||lock.current)return;lock.current=true;setBusy(true);setError('');
  try{const data=new FormData();data.append('slogan',slogan);for(const [kind,file,remove] of [['logo',logo,removeLogo],['banner',banner,removeBanner]] as const){if(file){if(file.size>2*1024*1024)throw new Error('Chaque image doit faire au maximum 2 Mio.');data.append(kind,file);}else if(remove)data.append('remove_'+kind,'true');}
- setBrand(await mutateOrg<Brand>(org.id+'/branding/',data));setEdit(false);setMessage('Identité visuelle enregistrée.');
+ const saved=await mutateOrg<Brand>(org.id+'/branding/',data);setBrand(saved);window.dispatchEvent(new CustomEvent('immo:branding-updated',{detail:{orgId:org.id,brand:saved}}));setEdit(false);setMessage('Identité visuelle enregistrée.');
  }catch(e){setError(e instanceof Error?e.message:'Enregistrement impossible.');}finally{lock.current=false;setBusy(false);}}
  const name=org?.name??user.name;
  return <><section className="agency-identity">
