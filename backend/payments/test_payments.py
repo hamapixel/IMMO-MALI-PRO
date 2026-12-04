@@ -230,7 +230,8 @@ def test_provider_envelope_accepts_success_and_documented_bare_object():
     ("pay.saspay.me",False),
     ("sandbox-checkout.saspay.me.evil.invalid",False),
 ])
-def test_sandbox_checkout_host_isolated(monkeypatch,host,accepted):
+def test_sandbox_checkout_host_isolated(monkeypatch,settings,host,accepted):
+    settings.PUBLIC_APP_URL="http://localhost:8040"
     from types import SimpleNamespace
     intent=SimpleNamespace(pk=uuid.uuid4(),amount_xof=1000,expires_at=timezone.now()+timedelta(minutes=30),
         payer=SimpleNamespace(email="test@example.invalid",display_name="Test"),
@@ -239,6 +240,7 @@ def test_sandbox_checkout_host_isolated(monkeypatch,host,accepted):
     url=f"https://{host}/checkout/test"
     def response(path="",payload=None):
         assert payload["country"]=="ML"
+        assert payload["return_url"]==f"http://localhost:8040/?sandbox_return={intent.pk}"
         return {"id":identifier,"currency":"XOF","amount":"1000.00","metadata":{"intent_id":str(intent.pk)},"status":"PENDING","checkout_url":url}
     monkeypatch.setattr(saspay,"request_json",response)
     if accepted:
