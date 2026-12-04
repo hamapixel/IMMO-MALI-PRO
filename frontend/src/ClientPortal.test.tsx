@@ -30,7 +30,7 @@ it('creates a maintenance request only for a selected lease',async()=>{
  await waitFor(()=>expect(portalMutate).toHaveBeenCalledWith('7/maintenance/',expect.objectContaining({lease_id:9,title:'Fuite',description:'Robinet'})));
 });
 it('does not display private sections for a pending link',async()=>{
- vi.mocked(portalGet).mockResolvedValue(page([{id:7,state:'pending',organization:'Organisation à vérifier',client:'Demande en attente',reference:'',roles:[]}]));
+ vi.mocked(portalGet).mockImplementation(async path=>path.startsWith('links/')?page([{id:7,state:'pending',organization:'Organisation à vérifier',client:'Demande en attente',reference:'',roles:[]}]):page([]));
  show();await screen.findByText('Une demande de liaison est en attente de vérification par votre agence.');
  expect(screen.queryByText('Prochain loyer')).toBeNull();
  expect(screen.getByRole('button',{name:'Documents'})).toHaveProperty('disabled',true);
@@ -45,4 +45,19 @@ it('requires a separate confirmation of a pending account before approval',async
  expect(portalMutate).not.toHaveBeenCalled();
  fireEvent.click(screen.getByRole('button',{name:'Confirmer'}));
  await waitFor(()=>expect(portalMutate).toHaveBeenCalledWith('manage/org/5/',expect.objectContaining({action:'approve',grant_id:1,confirmed:true})));
+});
+
+
+it('lets a tenant send a direct request without an expiring invitation and keeps documents locked',async()=>{
+ const code='12345678-1234-1234-1234-123456789abc';
+ vi.mocked(portalGet).mockResolvedValue(page([]));
+ vi.mocked(portalMutate).mockImplementation(async()=>{vi.mocked(portalGet).mockImplementation(async path=>path.startsWith('requests/')?page([{id:8,organization:'BARIKA IMMO',state:'pending',message:'Porte 1'}]):page([]));return {state:'pending'};});
+ show();
+ fireEvent.click(await screen.findByRole('button',{name:'Envoyer une demande à mon agence'}));
+ fireEvent.change(screen.getByLabelText('Code permanent de l’agence'),{target:{value:code}});
+ fireEvent.change(screen.getByLabelText('Logement ou précision (facultatif)'),{target:{value:'Porte 1'}});
+ fireEvent.click(screen.getByRole('button',{name:'Envoyer ma demande'}));
+ await waitFor(()=>expect(portalMutate).toHaveBeenCalledWith('requests/',{agency_code:code,message:'Porte 1'}));
+ expect(await screen.findByText('En attente de vérification')).toBeTruthy();
+ expect(screen.getByRole('button',{name:'Documents'})).toHaveProperty('disabled',true);
 });
