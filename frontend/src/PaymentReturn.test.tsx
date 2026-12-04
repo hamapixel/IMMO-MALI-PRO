@@ -6,12 +6,15 @@ vi.mock('./subscriptionApi',async original=>({...await original<typeof import('.
 const id='12345678-1234-1234-1234-123456789abc';
 const payment={id,organization_id:'org',plan_id:1,plan_name:'Premium',billing:'annual' as const,amount_xof:250000,state:'completed' as const,created_at:'2026-12-04',checkout_url:null,accounting_applied:true};
 afterEach(()=>{cleanup();sessionStorage.clear();history.replaceState(null,'','/');vi.resetAllMocks();});
-it('confirms on return without any user click and opens the authorized dashboard',async()=>{
+it('confirms automatically but waits for the customer to open the dashboard',async()=>{
  history.replaceState(null,'','/?payment_return='+id);
  vi.mocked(paymentPost).mockResolvedValue(payment);
  const done=vi.fn();render(<PaymentReturn onConfirmed={done}/>);
  await screen.findByText('Paiement confirmé');
  expect(screen.getByText(/Bienvenue ! Votre formule Premium annuelle/)).toBeTruthy();
+ expect(done).not.toHaveBeenCalled();
+ expect(location.search).toContain('payment_return');
+ fireEvent.click(screen.getByRole('button',{name:'Accéder à mon logiciel'}));
  expect(done).toHaveBeenCalledWith(payment);
  expect(location.search).toBe('');
  expect(paymentPost).toHaveBeenCalledWith('live/'+id+'/refresh/',{});
@@ -30,6 +33,7 @@ it('handles a browser return without the provider query string',async()=>{
  const done=vi.fn();render(<PaymentReturn onConfirmed={done}/>);
  await screen.findByText(/nécessite une vérification/);
  expect(done).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole('button',{name:'Retour au logiciel'}));
  await waitFor(()=>expect(sessionStorage.getItem('immo-live-return')).toBeNull());
 });
 
@@ -41,6 +45,7 @@ it('offers direct access to the software from the verified live confirmation',as
  render(<PaymentReturn onConfirmed={done} onHistory={viewHistory}/>);
  await screen.findByText('Paiement confirmé');
  expect(screen.getByText(/250\s000 FCFA/)).toBeTruthy();
+ expect(done).not.toHaveBeenCalled();
  fireEvent.click(screen.getByRole('button',{name:'Accéder à mon logiciel'}));
  expect(done).toHaveBeenLastCalledWith(payment);
  expect(screen.queryByRole('dialog')).toBeNull();
