@@ -116,6 +116,8 @@ def create_invoice(intent):
     payload["customer_email"]=intent.payer.email
     payload["customer_name"]=intent.payer.display_name or intent.organization.name
     payload["expires_at"]=intent.expires_at.isoformat()
+    # Server-owned return address, never taken from browser input.
+    payload["return_url"]=settings.PUBLIC_APP_URL.rstrip("/") + "/?sandbox_return=" + str(intent.pk)
     data=request_json(payload=payload)
     token=validate(data,intent)
     if data.get("status")!="PENDING":
