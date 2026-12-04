@@ -1,0 +1,34 @@
+# IMMO MALI — Préparation P19G (préproduction, non validée)
+
+## Environnement distinct
+Le fichier `compose.production.yaml` est indépendant de `compose.yaml` : aucun montage du code de développement, aucun port publié pour PostgreSQL, Redis ou Django. Gunicorn sert Django, Nginx sert le build Vite et relaie /api/ sur la même origine. Les volumes production sont distincts. Ne pas combiner les deux fichiers ni utiliser `down -v`. Ne jamais déployer depuis une branche non validée.
+
+## SasPay sandbox local
+Dans le tableau de bord SasPay en mode bac à sable : Développeur > Clés API, portée Paiement, nom immo-mali sandbox, Générer. Copier la clé de test uniquement dans le fichier local .env (ignoré par Git) :
+```
+SASPAY_SANDBOX_ENABLED=1
+SASPAY_API_KEY=<clé de test fournie par SasPay>
+SASPAY_LIVE_ENABLED=0
+```
+Recréer le backend local avec `docker compose up -d --force-recreate --no-deps --wait backend`. Vérifier Mon abonnement, Mensuel/Annuel, sélection du plan, création de la session puis statut de test. Le sandbox ne modifie jamais un véritable abonnement. Ne pas publier la clé ni l'envoyer par messagerie. Le retour et l'activation du parcours live doivent être testés séparément dans une préproduction autorisée ; le sandbox existant n'en constitue pas une preuve.
+
+## Coolify / VPS
+1. Valider les tests P19F et P19G, construire les images de production, vérifier les audits et contrôler les versions/digests d'images avant ouverture.
+2. Créer une ressource Docker Compose dédiée dans Coolify, sélectionner compose.production.yaml sur la branche approuvée. Choisir un domaine de préproduction; configurer DNS et HTTPS avant utilisation. Aucun domaine n'est réservé par cette procédure.
+3. Assigner le domaine uniquement au service frontend, port 80. Aucun port public pour backend, db, redis, worker, scheduler, backup. Interdire tout accès direct au gateway hors du reverse proxy de confiance. Vérifier que Traefik nettoie X-Forwarded-Proto provenant des clients et transmet https pour une requête TLS. Rediriger HTTP vers HTTPS au niveau ingress. Ne jamais activer DJANGO_TRUST_PROXY sur un serveur directement accessible.
+4. Renseigner les variables à partir de .env.production.example dans les secrets Coolify. Générer deux secrets distincts d'au moins 50 caractères pour Django et MFA, les conserver durablement et hors Git. Prévoir SMTP TLS (Brevo ou équivalent), mot de passe PostgreSQL fort, domaine exact. Paiement live et push désactivés jusqu'à validation des paramètres. Ne pas copier des données de test privées en production.
+5. Examiner les limites mémoire/CPU, le stockage des volumes et les droits du projet. Un seul scheduler Celery. Le rate limiting Django se fonde sur le pair réseau, donc il faut valider les limites agrégées derrière Nginx et une protection par véritable IP au niveau ingress, sans faire confiance aux en-têtes clients.
+6. Vérifier les services Healthy, le HTTPS sans boucle, les cookies Secure, HttpOnly et SameSite, l'authentification et MFA, la séparation des organisations, les rapports et l'installation PWA. Tester le changement de mot de passe, les images et le retour de paiement. Exécuter `python manage.py check --deploy` dans backend et examiner chaque avertissement, notamment HSTS (3600 s initialement, augmenter après validation; pas de preload automatique).
+7. Configurer Uptime Kuma sur https://<domaine>/api/v1/health/ready/. Superviser aussi backup, scheduler/worker, SMTP, espace disque et les paiements en rapprochement. Une sauvegarde locale quotidienne n'est pas une sauvegarde hors VPS : exporter les archives chiffrées vers un stockage indépendant, contrôler la rétention et effectuer régulièrement un restore-check isolé. Conserver séparément les secrets nécessaires au déchiffrement MFA.
+8. N'activer SASPAY_LIVE_ENABLED=1 qu'après accord sur la politique commerciale, validation réelle des paramètres marchands, des frais, de la devise, du montant, de la réconciliation et du retour sur mobile. Ne jamais confondre clé sandbox et live. Les paiements locatifs restent manuels.
+
+## Vérifications locales de configuration
+Avec Docker Compose récent, créer un fichier .env.production privé à partir du modèle et le remplir (valeurs de préproduction, jamais les secrets du serveur dans un dépôt). Valider sans afficher les secrets :
+```powershell
+docker compose --env-file .env.production -f compose.production.yaml config --quiet
+docker compose --env-file .env.production -f compose.production.yaml build
+```
+Ne pas lancer cette composition comme remplacement du projet de développement. Les tests runtime HTTPS nécessitent un véritable ingress de préproduction. Le fichier de composition et les images doivent être validés avant usage; ce document ne constitue pas une attestation de déploiement.
+
+## Retour arrière
+Conserver l'image/commit précédent et une sauvegarde vérifiée avant migration. Revenir à une image compatible avec le schéma courant; ne pas inverser une migration ni restaurer la base active sans plan de restauration et autorisation. Tester le retour arrière en préproduction.
