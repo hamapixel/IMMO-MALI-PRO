@@ -2,9 +2,9 @@ import {afterEach,expect,it,vi} from 'vitest';
 import {cleanup,render,screen,fireEvent,waitFor} from '@testing-library/react';
 import MyPlanPanel from './MyPlanPanel';
 import {platformGet,limitKeys,type Plan} from './platform';
-import {paymentGet,paymentPost,safeCheckout} from './subscriptionApi';
+import {paymentGet,paymentPost,safeCheckout,openSandboxCheckout} from './subscriptionApi';
 vi.mock('./platform',async original=>({...await original<typeof import('./platform')>(),platformGet:vi.fn()}));
-vi.mock('./subscriptionApi',async original=>({...await original<typeof import('./subscriptionApi')>(),paymentGet:vi.fn(),paymentPost:vi.fn()}));
+vi.mock('./subscriptionApi',async original=>({...await original<typeof import('./subscriptionApi')>(),paymentGet:vi.fn(),paymentPost:vi.fn(),openSandboxCheckout:vi.fn()}));
 afterEach(()=>{cleanup();vi.resetAllMocks();});
 const plan={...Object.fromEntries(limitKeys.map(k=>[k,null])),id:1,name:'Premium',monthly_xof:15000,annual_xof:150000,pricing_kind:'paid',published:true,trial_days:0,active:true,modules:['property','rental']} as Plan;
 function setup(enabled:boolean){
@@ -30,6 +30,7 @@ it('requires explicit confirmation before sending a server-priced request',async
  await waitFor(()=>expect(paymentPost).toHaveBeenCalledTimes(2));
  expect(paymentPost).toHaveBeenNthCalledWith(1,'subscriptions/org/prepare/',{plan_id:1,billing:'monthly',request_key:expect.any(String)});
  expect(paymentPost).toHaveBeenNthCalledWith(2,'intents/intent/sandbox/start/',{});
+ await waitFor(()=>expect(openSandboxCheckout).toHaveBeenCalledWith('intent','https://sandbox-checkout.saspay.me/checkout/test'));
 });
 it('rejects unsafe checkout destinations',()=>{
  expect(safeCheckout('https://example.com/checkout/1')).toBeNull();
