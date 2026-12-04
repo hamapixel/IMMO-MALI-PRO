@@ -1,5 +1,5 @@
 import {afterEach,expect,it,vi} from 'vitest';
-import {cleanup,render,screen,waitFor} from '@testing-library/react';
+import {cleanup,render,screen,waitFor,fireEvent} from '@testing-library/react';
 import PaymentReturn from './PaymentReturn';
 import {paymentPost} from './subscriptionApi';
 vi.mock('./subscriptionApi',async original=>({...await original<typeof import('./subscriptionApi')>(),paymentPost:vi.fn()}));
@@ -31,4 +31,19 @@ it('handles a browser return without the provider query string',async()=>{
  await screen.findByText(/nécessite une vérification/);
  expect(done).not.toHaveBeenCalled();
  await waitFor(()=>expect(sessionStorage.getItem('immo-live-return')).toBeNull());
+});
+
+
+it('offers direct access to the software from the verified live confirmation',async()=>{
+ history.replaceState(null,'','/?payment_return='+id);
+ vi.mocked(paymentPost).mockResolvedValue(payment);
+ const done=vi.fn(),viewHistory=vi.fn();
+ render(<PaymentReturn onConfirmed={done} onHistory={viewHistory}/>);
+ await screen.findByText('Paiement confirmé');
+ expect(screen.getByText(/250\s000 FCFA/)).toBeTruthy();
+ fireEvent.click(screen.getByRole('button',{name:'Accéder à mon logiciel'}));
+ expect(done).toHaveBeenLastCalledWith(payment);
+ expect(screen.queryByRole('dialog')).toBeNull();
+ expect(viewHistory).not.toHaveBeenCalled();
+ expect(paymentPost).toHaveBeenCalledTimes(1);
 });
