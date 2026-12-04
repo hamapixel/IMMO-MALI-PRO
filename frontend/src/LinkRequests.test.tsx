@@ -1,0 +1,24 @@
+import {afterEach,expect,it,vi} from 'vitest';
+import {cleanup,render,screen,fireEvent,waitFor} from '@testing-library/react';
+import {DirectorLinkRequests} from './LinkRequests';
+import {portalGet,portalMutate} from './portalApi';
+import {clientGet} from './clientApi';
+vi.mock('./portalApi',async original=>({...await original<typeof import('./portalApi')>(),portalGet:vi.fn(),portalMutate:vi.fn()}));
+vi.mock('./clientApi',async original=>({...await original<typeof import('./clientApi')>(),clientGet:vi.fn()}));
+afterEach(()=>{cleanup();vi.resetAllMocks();});
+const page=(items:unknown[])=>({items,count:items.length,page:1,pages:1});
+it('requires choosing an existing tenant and confirming identity before granting access',async()=>{
+ vi.mocked(portalGet).mockResolvedValue(page([{id:9,organization:'BARIKA IMMO',state:'pending',message:'Porte 1',account:{name:'Oumar',phone:'+22370000000',email:'',active:true}}]));
+ vi.mocked(clientGet).mockResolvedValue(page([{id:23,name:'Oumar Coulibaly',phone:'+22370000000',reference:'reference-123'}]));
+ vi.mocked(portalMutate).mockResolvedValue({state:'approved'});
+ render(<DirectorLinkRequests orgId="org"/>);
+ fireEvent.click(screen.getByRole('button',{name:'Demandes d’accès'}));
+ fireEvent.click(await screen.findByRole('button',{name:'Examiner'}));
+ const approve=await screen.findByRole('button',{name:'Autoriser l’accès'});
+ expect(approve).toHaveProperty('disabled',true);
+ fireEvent.click(await screen.findByRole('button',{name:/Oumar Coulibaly/}));
+ expect(approve).toHaveProperty('disabled',true);
+ fireEvent.click(screen.getByLabelText('Je confirme avoir vérifié l’identité et la fiche de ce locataire.'));
+ fireEvent.click(approve);
+ await waitFor(()=>expect(portalMutate).toHaveBeenCalledWith('requests/org/9/',{action:'approve',confirmed:true,client_id:23}));
+});
