@@ -1,5 +1,5 @@
 /* P04: cache public static assets only, never API responses or credentials. */
-const CACHE = 'immo-public-v2';
+const CACHE = 'immo-public-v3';
 const PUBLIC = ['/offline.html','/logo.svg','/icon-192.png','/icon-512.png','/manifest.webmanifest'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(PUBLIC)).then(()=>self.skipWaiting()));
@@ -30,7 +30,7 @@ self.addEventListener('push',event=>{
   let data;
   try{data=event.data?.json();}catch{return;}
   if(data?.type!=='immo-notice')return;
-  event.waitUntil(self.registration.showNotification('IMMO MALI PRO',{
+  event.waitUntil(self.registration.showNotification('IMMO MALI',{
     body:'Vous avez une nouvelle notification. Ouvrez votre espace sécurisé.',
     icon:'/icon-192.png',tag:'immo-notice',data:{type:'immo-notice'}
   }));
