@@ -161,3 +161,65 @@ def test_inactive_client_and_disabled_plan(setup):
     cc,gid2=bind(dc,org,second,user("plan15"))
     set_plan(org,modules=["property"])
     assert cc.get(url(gid2,"buyer","overview")).status_code==404
+
+
+def test_claimed_code_survives_expiration_and_notifies_director(setup):
+    director,org,other,outside,p=setup
+    dc=session(director);c=person(org,is_tenant=True);cc=session(user("durable-code"))
+    d=issue(dc,org,c)
+    assert AccessGrant.objects.get(pk=d["id"]).expires_at > timezone.now()+timedelta(days=6)
+    assert claim(cc,d["token"]).status_code==200
+    AccessGrant.objects.filter(pk=d["id"]).update(expires_at=timezone.now()-timedelta(days=1))
+    assert cc.get(ROOT+"links/").json()["count"]==1
+    assert manage(dc,org,c,"issue").status_code==400
+    assert dc.get(ROOT+f"manage/{org.pk}/{c.pk}/").json()["expired"] is False
+    assert manage(dc,org,c,"approve",grant_id=d["id"]).status_code==200
+
+
+def test_direct_request_requires_director_and_correct_tenant(setup):
+    from .models import LinkRequest
+    from notifications.models import Notification
+    director,org,other,outside,p=setup
+    dc=session(director);foreign=session(other)
+    c=person(org,is_tenant=True);alien=person(outside,is_tenant=True);landlord=person(org,is_landlord=True)
+    account=user("direct-client");cc=session(account)
+    payload={"agency_code":str(org.pk),"message":"Porte 1"}
+    assert cc.post(ROOT+"requests/",payload,format="json").status_code==201
+    assert cc.post(ROOT+"requests/",payload,format="json").status_code==200
+    item=LinkRequest.objects.get(user=account)
+    assert item.state=="pending" and item.grant_id is None
+    assert Notification.objects.filter(recipient=director,event_key=f"portal-request:{item.pk}").exists()
+    assert cc.get(ROOT+"links/").json()["count"]==0
+    assert cc.get(ROOT+"requests/").json()["items"][0]["state"]=="pending"
+    assert "account" not in cc.get(ROOT+"requests/").json()["items"][0]
+    target=ROOT+f"requests/{org.pk}/{item.pk}/"
+    assert foreign.get(ROOT+f"requests/{org.pk}/").status_code==404
+    assert cc.get(ROOT+f"requests/{org.pk}/").status_code==404
+    assert foreign.post(target,{"action":"approve","client_id":c.pk,"confirmed":True},format="json").status_code==404
+    assert dc.get(ROOT+f"requests/{org.pk}/").json()["count"]==1
+    for invalid in (alien,landlord):
+        assert dc.post(target,{"action":"approve","client_id":invalid.pk,"confirmed":True},format="json").status_code==400
+    assert dc.post(target,{"action":"approve","client_id":c.pk,"confirmed":False},format="json").status_code==400
+    assert dc.post(target,{"action":"approve","client_id":c.pk,"confirmed":True},format="json").status_code==200
+    item.refresh_from_db()
+    assert item.state=="approved" and item.grant.user_id==account.pk and item.grant.client_id==c.pk
+    assert cc.get(url(item.grant_id,"tenant","overview")).status_code==200
+    assert dc.get(ROOT+f"requests/{org.pk}/").json()["count"]==0
+    assert session(user("unrelated-direct")).get(ROOT+"requests/").json()["count"]==0
+    assert manage(dc,org,c,"revoke",grant_id=item.grant_id,reason="Test").status_code==200
+    assert cc.get(ROOT+"requests/").json()["items"][0]["state"]=="revoked"
+
+
+def test_direct_request_cannot_replace_other_active_account(setup):
+    from .models import LinkRequest
+    director,org,other,outside,p=setup;dc=session(director)
+    c=person(org,is_tenant=True);original,gid=bind(dc,org,c,user("existing-direct"))
+    applicant=user("second-direct");cc=session(applicant)
+    assert cc.post(ROOT+"requests/",{"agency_code":str(org.pk)},format="json").status_code==201
+    item=LinkRequest.objects.get(user=applicant)
+    target=ROOT+f"requests/{org.pk}/{item.pk}/"
+    assert dc.post(target,{"action":"approve","client_id":c.pk,"confirmed":True},format="json").status_code==400
+    assert original.get(url(gid,"tenant","overview")).status_code==200
+    assert dc.post(target,{"action":"reject","confirmed":True},format="json").status_code==200
+    assert cc.get(ROOT+"requests/").json()["items"][0]["state"]=="rejected"
+    assert cc.get(ROOT+"links/").json()["count"]==0
