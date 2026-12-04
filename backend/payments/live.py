@@ -17,6 +17,7 @@ from rest_framework.exceptions import NotFound, ValidationError
 from organizations.models import Organization
 from organizations.services import audit
 from platformops.models import Plan, Subscription
+from platformops.entitlements import validate_plan_capacity, capacity_issues
 from .models import LiveSubscriptionCheckout
 from .services import request_key
 from .saspay import NoRedirect, ProviderUnavailable, unwrap_response
@@ -101,6 +102,7 @@ def create(request, org_id, plan_id, billing, key):
         amount = (plan.monthly_xof if billing == "monthly" else plan.annual_xof) if plan else None
         if not amount or not request.user.email:
             raise ValidationError("Formule, tarif ou adresse e-mail indisponible.")
+        validate_plan_capacity(org, plan)
         sub = Subscription.objects.select_for_update().select_related("plan").filter(organization=org).first()
         if sub and sub.ends_on >= timezone.localdate() and sub.starts_on > timezone.localdate():
             raise ValidationError("Un abonnement futur est déjà programmé. Contactez BTDIGIT.")
@@ -164,12 +166,15 @@ def reconcile(p):
         if current.state != "pending":
             return current
         current.checked_at = timezone.now()
-        if status in ("CANCELLED", "EXPIRED"):
+        if status in ("CANCELLED", "EXPIRED", "FAILED"):
             current.state = "cancelled"
         elif status == "PAID":
             sub = Subscription.objects.select_for_update().select_related("plan").filter(organization=org).first()
+            baseline = current.baseline
+            if baseline and "billing" not in baseline:
+                baseline = {**baseline, "billing": ""}
             # Never overwrite a concurrently changed subscription or grant access to an inactive tenant.
-            if not org.active or not current.payer.is_active or org.founder_id != current.payer_id or not current.plan.active or snapshot(sub) != current.baseline or LiveSubscriptionCheckout.objects.exclude(pk=current.pk).filter(transaction_id=txn).exists():
+            if not org.active or not current.payer.is_active or org.founder_id != current.payer_id or not current.plan.active or snapshot(sub) != baseline or capacity_issues(org, current.plan) or LiveSubscriptionCheckout.objects.exclude(pk=current.pk).filter(transaction_id=txn).exists():
                 current.state = "review"
                 audit(org, current.payer, "payment.live_review", current.pk)
             else:
