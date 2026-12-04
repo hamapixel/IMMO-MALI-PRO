@@ -14,9 +14,9 @@ export async function paymentPost<T>(path:string,payload:object){
  const csrf=await parse<{csrfToken:string}>(await apiFetch('/api/v1/auth/csrf/',{credentials:'same-origin',cache:'no-store'}));
  return parse<T>(await apiFetch('/api/v1/payments/'+path,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRFToken':csrf.csrfToken},body:JSON.stringify(payload)}));
 }
-export function safeCheckout(url:string|null){
+export function safeCheckout(url:string|null,mode:'live'|'sandbox'='live'){
  if(!url)return null;
- try{const u=new URL(url);return u.protocol==='https:'&&u.host==='pay.saspay.me'&&!u.username&&!u.password&&u.pathname.startsWith('/checkout/')?u.href:null;}catch{return null;}
+ try{const u=new URL(url);return u.protocol==='https:'&&u.host===(mode==='sandbox'?'sandbox-checkout.saspay.me':'pay.saspay.me')&&!u.username&&!u.password&&!u.search&&!u.hash&&u.pathname.startsWith('/checkout/')?u.href:null;}catch{return null;}
 }
 
 export type LivePayment={id:string;organization_id:string;plan_id:number;plan_name:string;billing:Billing;amount_xof:number;state:'creating'|'unknown'|'pending'|'review'|'completed'|'cancelled';created_at:string;checkout_url:string|null;accounting_applied:boolean};
