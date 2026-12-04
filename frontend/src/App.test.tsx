@@ -3,15 +3,17 @@ import { cleanup, render, screen, fireEvent, act, waitFor } from '@testing-libra
 import App from './App';
 import {SESSION_CHECK_EVENT} from './sessionEvents';
 import { post, session } from './auth';
-import { getOrganizations } from './organizations';
+import { getOrganizations,getOrg } from './organizations';
 import {propertyGet,propertyMutate} from './propertyApi';
 vi.mock('./propertyApi',async original=>({...await original<typeof import('./propertyApi')>(),propertyGet:vi.fn(),propertyMutate:vi.fn()}));
 
 vi.mock('./auth',()=>({session:vi.fn(),post:vi.fn()}));
-vi.mock('./organizations',()=>({getOrganizations:vi.fn()}));
+vi.mock('./organizations',()=>({getOrganizations:vi.fn(),getOrg:vi.fn()}));
 // The authenticated header now loads its private notification inbox on mount.
  // Keep the real sessionEvents logic; simulate only the new HTTP dependency.
  beforeEach(()=>{
+  // Simulate the private branding endpoint used by the authenticated header.
+  vi.mocked(getOrg).mockImplementation(async path=>{if(path.endsWith('/branding/'))return {slogan:'',logo:false,banner:false,version:''};throw new Error('Unexpected organization request in App test: '+path);});
   const original=globalThis.fetch;
   vi.spyOn(globalThis,'fetch').mockImplementation((input,init)=>{
    const url=typeof input==='string'?input:input instanceof URL?input.href:input.url;
