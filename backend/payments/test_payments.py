@@ -59,6 +59,10 @@ def test_sandbox_checkout_retry_and_confirmation(setup,settings,monkeypatch):
     user,org,other,_,_=setup
     settings.DEBUG=True
     settings.SASPAY_SANDBOX_ENABLED=True
+    settings.SASPAY_SANDBOX_CHECKOUT_CONFIRMED=True
+    settings.SASPAY_LIVE_ENABLED=False
+    user.email="sandbox@example.invalid"
+    user.save(update_fields=["email"])
     settings.SASPAY_API_KEY="sk_test_example"
     plan=Plan.objects.create(name="Sandbox",monthly_xof=12000,published=True)
     c=session(user)
@@ -97,6 +101,10 @@ def test_sandbox_disabled_and_uncertain_creation(setup,settings,monkeypatch):
     assert SandboxCheckout.objects.count()==0
     settings.DEBUG=True
     settings.SASPAY_SANDBOX_ENABLED=True
+    settings.SASPAY_SANDBOX_CHECKOUT_CONFIRMED=True
+    settings.SASPAY_LIVE_ENABLED=False
+    user.email="sandbox@example.invalid"
+    user.save(update_fields=["email"])
     settings.SASPAY_API_KEY="sk_test_example"
     def fail(intent):
         raise saspay.ProviderUnavailable()
