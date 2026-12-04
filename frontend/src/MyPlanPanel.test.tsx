@@ -68,3 +68,15 @@ it('keeps the confirmation open when sandbox creation fails',async()=>{
  expect(screen.getByText('Confirmer le paiement de test')).toBeTruthy();
  expect(paymentPost).toHaveBeenCalledTimes(2);
 });
+
+
+it('shows the actual annual subscription and distinguishes a monthly switch',async()=>{
+ vi.mocked(platformGet).mockImplementation(async path=>path.startsWith('my/')?{subscription:{plan_id:plan.id,plan_name:plan.name,billing:'annual',starts_on:'2026-12-04',ends_on:'2027-12-03',status:'active',plan},effective_plan:plan,used_agents:0,used_roles:0}:{items:[plan],page:1,pages:1,count:1});
+ vi.mocked(paymentGet).mockResolvedValue({items:[],page:1,pages:1,count:0,sandbox_enabled:true});
+ render(<MyPlanPanel orgId="org"/>);
+ expect(await screen.findByText(/Abonnement annuel/)).toBeTruthy();
+ expect(screen.getByRole('button',{name:'Annuel'}).getAttribute('aria-pressed')).toBe('true');
+ fireEvent.click(screen.getByRole('button',{name:'Mensuel'}));
+ expect(await screen.findByRole('button',{name:'Choisir (test)'})).toBeTruthy();
+ expect(screen.getByText(/Abonnement annuel/)).toBeTruthy();
+});
