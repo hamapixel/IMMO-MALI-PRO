@@ -59,3 +59,11 @@ class AuditLog(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     class Meta:
         ordering = ["-created_at", "-pk"]
+
+
+class OrganizationBrand(models.Model):
+    organization = models.OneToOneField(Organization, on_delete=models.CASCADE, related_name="brand")
+    slogan = models.CharField(max_length=120, blank=True)
+    logo = models.BinaryField(default=bytes, editable=False)
+    banner = models.BinaryField(default=bytes, editable=False)
+    version = models.UUIDField(default=uuid.uuid4)
