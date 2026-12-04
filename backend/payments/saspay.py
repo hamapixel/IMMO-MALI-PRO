@@ -5,6 +5,8 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.parse import urlsplit
 from urllib.error import URLError
 from django.conf import settings
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from rest_framework.exceptions import APIException
 
 BASE="https://sandbox-api.saspay.me/api/v1/checkout-sessions/"
@@ -81,11 +83,20 @@ def confirm_invoice(token,intent):
         token=str(UUID(token))
     except (ValueError,TypeError,AttributeError):
         raise ProviderUnavailable() from None
+    current=request_json(token+"/status/")
     data=request_json(token+"/")
     validate(data,intent,token)
     status=data.get("status")
-    if status=="PAID" and data.get("transaction") and data.get("paid_at"):
-        return "completed"
+    try:
+        if str(UUID(str(current["id"])))!=token or current.get("status")!=status:
+            raise ValueError()
+        if status=="PAID":
+            paid_at=parse_datetime(data["paid_at"])
+            if current.get("transaction_status")!="SUCCESS" or UUID(str(current["transaction_id"]))!=UUID(str(data["transaction"])) or not paid_at or timezone.is_naive(paid_at):
+                raise ValueError()
+            return "completed"
+    except (KeyError,TypeError,ValueError):
+        raise ProviderUnavailable("Confirmation SasPay incohérente.") from None
     if status in ("CANCELLED","EXPIRED"): return "cancelled"
     if status=="FAILED": return "failed"
     if status=="PENDING": return "pending"
