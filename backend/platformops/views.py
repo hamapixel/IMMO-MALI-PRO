@@ -387,6 +387,16 @@ def plan_status(request,plan_id):
                 setattr(p,key,value)
             p.save(update_fields=list(changes))
             log(request.user,"plan.status",p.pk,changes)
+        elif set(data) <= {"monthly_xof","annual_xof","reason"} and "monthly_xof" in data:
+            if p.pricing_kind != "paid":
+                raise ValidationError({"detail":"Seules les formules payantes ont un tarif modifiable."})
+            before = plan_data(p)
+            price = integer(data,"monthly_xof",100000000)
+            config = pricing_config({"pricing_kind":p.pricing_kind,"annual_xof":data.get("annual_xof",p.annual_xof),"published":p.published},price)
+            p.monthly_xof = price
+            p.annual_xof = config["annual_xof"]
+            p.save(update_fields=["monthly_xof","annual_xof"])
+            log(request.user,"plan.updated",p.pk,{"before":before,"after":plan_data(p),"scope":"future_quotes","reason":clean_text(data,"reason",500)})
         else:
             if Subscription.objects.filter(plan=p).exists():
                 raise ValidationError({"detail":"Cette formule est attribuée. Créez une nouvelle formule pour modifier ses conditions."})
