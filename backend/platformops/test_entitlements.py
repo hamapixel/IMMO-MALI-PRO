@@ -151,3 +151,44 @@ def test_role_quota_counts_four_initial_roles(setup):
     smaller=Plan.objects.create(name="Quatre",monthly_xof=1000,max_roles=4)
     assert assign(c,org,smaller).status_code==400
     assert director.get(BASE+f"my/{org.pk}/plan/").json()["used_roles"]==5
+
+
+def test_commercial_access_falls_back_to_free_on_expiry_or_future_start(setup):
+    c, founder, org = setup
+    free = Plan.objects.create(name="Free access", pricing_kind="free", monthly_xof=0, published=True, modules=["property"], max_agents=0)
+    paid = Plan.objects.create(name="Paid access", monthly_xof=12500, published=True, modules=["property", "rental", "finance"])
+    member = org.memberships.get(user=founder)
+    assert "property.view" in permission_codes(member)
+    assert "rent.collect" not in permission_codes(member)
+    assert assign(c, org, paid).status_code == 200
+    assert "rent.collect" in permission_codes(member)
+    today = timezone.localdate()
+    Subscription.objects.filter(organization=org).update(starts_on=today-timedelta(days=5), ends_on=today-timedelta(days=1))
+    assert "rent.collect" not in permission_codes(member)
+    assert "property.view" in permission_codes(member)
+    response = client(founder).get(BASE+f"my/{org.pk}/plan/").json()
+    assert response["effective_plan"]["id"] == free.pk
+    assert response["subscription"]["status"] == "expired"
+    Subscription.objects.filter(organization=org).update(starts_on=today+timedelta(days=1), ends_on=today+timedelta(days=30))
+    assert "rent.collect" not in permission_codes(member)
+    assert "role.manage" in permission_codes(member)
+    free.active = False
+    free.save(update_fields=["active"])
+    assert "property.view" not in permission_codes(member)
+
+
+def test_admin_price_only_update_preserves_assigned_plan_and_dates(setup):
+    c, founder, org = setup
+    p = Plan.objects.create(name="Tarif modifiable", monthly_xof=25000, annual_xof=250000, published=True, modules=["property"], max_agents=2)
+    assert assign(c,org,p).status_code == 200
+    original = Subscription.objects.get(organization=org)
+    response = c.patch(BASE+f"plans/{p.pk}/",{"monthly_xof":30000,"annual_xof":300000},format="json")
+    assert response.status_code == 200,response.content
+    p.refresh_from_db()
+    original.refresh_from_db()
+    assert (p.monthly_xof,p.annual_xof)==(30000,300000)
+    assert p.modules==["property"] and p.max_agents==2
+    assert original.plan_id==p.pk
+    assert original.ends_on==timezone.localdate()+timedelta(days=30)
+    assert c.patch(BASE+f"plans/{p.pk}/",{"monthly_xof":0},format="json").status_code==400
+    assert client(founder).patch(BASE+f"plans/{p.pk}/",{"monthly_xof":1},format="json").status_code==403
