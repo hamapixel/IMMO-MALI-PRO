@@ -36,7 +36,7 @@ describe('workspace P03',()=>{
   const reauth=vi.fn();
   render(<Workspace user={{...user,account_type:'client'}} initialNavigation={{orgId:'',tab:'join'}} onLogout={vi.fn()} onReauthenticate={reauth} busy={false} error=""/>);
   // Enter the professional workspace directly for invitation tests.
-  const field=await screen.findByLabelText('Code d’invitation');
+  const field=await screen.findByLabelText('Lien ou code d’invitation');
   const token='a'.repeat(43);fireEvent.change(field,{target:{value:token}});
   fireEvent.click(screen.getByRole('button',{name:'Accepter l’invitation'}));
   await waitFor(()=>expect(reauth).toHaveBeenCalledOnce());
@@ -138,4 +138,22 @@ it('shows the payment return alone and only loads the workspace after an explici
  expect(getOrganizations).toHaveBeenCalled();
  expect(screen.queryByText('Paiement de test confirmé')).toBeNull();
  expect(location.search).toBe('');
+});
+
+
+it('opens a private invitation link directly and clears it only after acceptance',async()=>{
+ const token='a'.repeat(43);
+ history.replaceState(null,'','/#invite='+token);
+ try{
+  vi.mocked(getOrganizations).mockResolvedValue([]);
+  vi.mocked(mutateOrg).mockResolvedValue({state:'reauthenticate'});
+  const reauth=vi.fn();
+  render(<Workspace user={{...user,account_type:'client'}} onLogout={vi.fn()} onReauthenticate={reauth} busy={false} error=""/>);
+  const field=await screen.findByLabelText('Lien ou code d’invitation');
+  expect(field).toHaveProperty('value',token);
+  fireEvent.click(screen.getByRole('button',{name:'Accepter l’invitation'}));
+  await waitFor(()=>expect(reauth).toHaveBeenCalledOnce());
+  expect(mutateOrg).toHaveBeenCalledWith('invitations/accept/',{token});
+  expect(location.hash).toBe('');
+ }finally{history.replaceState(null,'','/');}
 });
