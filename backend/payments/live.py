@@ -7,7 +7,6 @@ from urllib.parse import urlsplit
 from urllib.request import Request, build_opener
 from urllib.error import URLError
 
-from dateutil.relativedelta import relativedelta
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
@@ -19,6 +18,7 @@ from organizations.services import audit
 from platformops.models import Plan, Subscription
 from platformops.entitlements import validate_plan_capacity, capacity_issues
 from .models import LiveSubscriptionCheckout
+from .coverage import coverage
 from .services import request_key
 from .saspay import NoRedirect, ProviderUnavailable, unwrap_response
 
@@ -69,7 +69,13 @@ def verify(data, payment):
 
 
 def snapshot(sub):
-    return {} if sub is None else {"plan_id": sub.plan_id, "billing": sub.billing, "starts_on": sub.starts_on.isoformat(), "ends_on": sub.ends_on.isoformat()}
+    return {} if sub is None else {"plan_id": sub.plan_id, "billing": sub.billing, "starts_on": sub.starts_on.isoformat(), "ends_on": sub.ends_on.isoformat(), "paid_periods": sub.paid_periods}
+
+
+def legacy_untracked(sub, today):
+    return bool(sub and sub.paid_periods is None and sub.starts_on <= today <= sub.ends_on
+                and sub.plan.pricing_kind == "paid"
+                and LiveSubscriptionCheckout.objects.filter(organization_id=sub.organization_id, state="completed").exists())
 
 
 def data(p):
@@ -121,8 +127,10 @@ def create(request, org_id, plan_id, billing, key):
         sub = Subscription.objects.select_for_update().select_related("plan").filter(organization=org).first()
         if sub and sub.ends_on >= timezone.localdate() and sub.starts_on > timezone.localdate():
             raise ValidationError("Un abonnement futur est déjà programmé. Contactez BTDIGIT.")
-        # Same-plan renewals extend the term; switching retains remaining days.
-        # The return dialog explains this commercial rule before purchase.
+        if legacy_untracked(sub, timezone.localdate()):
+            raise ValidationError("La valeur restante de votre ancien abonnement doit être vérifiée par BTDIGIT avant tout nouveau paiement.")
+        # Preserve the quote and the paid coverage; future tariff edits cannot
+        # change the value already paid or the new amount quoted.
         p = LiveSubscriptionCheckout.objects.create(organization=org, payer=request.user, plan=plan, billing=billing, amount_xof=amount, request_key=key, baseline=snapshot(sub))
         audit(org, request.user, "payment.live_created", p.pk, {"plan": plan.pk, "billing": billing, "amount_xof": amount})
     # No automatic retry of an ambiguous POST (provider does not support idempotency keys).
@@ -188,21 +196,25 @@ def reconcile(p):
             baseline = current.baseline
             if baseline and "billing" not in baseline:
                 baseline = {**baseline, "billing": ""}
+            legacy_quote = bool(baseline and "paid_periods" not in baseline)
+            if legacy_quote:
+                baseline = {**baseline, "paid_periods": None}
+            today = timezone.localdate()
+            policy_changed = bool(legacy_quote and sub and sub.starts_on <= today <= sub.ends_on
+                                  and sub.plan.pricing_kind == "paid" and sub.plan_id != current.plan_id)
+            # Old quotes promised a different conversion rule. Send them to
+            # review rather than silently changing an already accepted offer.
             # Never overwrite a concurrently changed subscription or grant access to an inactive tenant.
-            if not org.active or not current.payer.is_active or org.founder_id != current.payer_id or not current.plan.active or snapshot(sub) != baseline or capacity_issues(org, current.plan) or LiveSubscriptionCheckout.objects.exclude(pk=current.pk).filter(transaction_id=txn).exists():
+            if not org.active or not current.payer.is_active or org.founder_id != current.payer_id or not current.plan.active or snapshot(sub) != baseline or policy_changed or legacy_untracked(sub, today) or capacity_issues(org, current.plan) or LiveSubscriptionCheckout.objects.exclude(pk=current.pk).filter(transaction_id=txn).exists():
                 current.state = "review"
                 audit(org, current.payer, "payment.live_review", current.pk)
             else:
-                today = timezone.localdate()
-                active_paid = bool(sub and sub.starts_on <= today <= sub.ends_on and sub.plan.pricing_kind == "paid")
-                base = sub.ends_on + timedelta(days=1) if active_paid else today
-                start = sub.starts_on if active_paid and sub.plan_id == current.plan_id else today
-                end = base + relativedelta(months=1 if current.billing == "monthly" else 12) - timedelta(days=1)
-                Subscription.objects.update_or_create(organization=org, defaults={"plan": current.plan, "billing": current.billing, "starts_on": start, "ends_on": end})
+                start, end, paid_periods, credit, extra = coverage(sub, current.plan_id, current.billing, current.amount_xof, today)
+                Subscription.objects.update_or_create(organization=org, defaults={"plan": current.plan, "billing": current.billing, "paid_periods": paid_periods, "starts_on": start, "ends_on": end})
                 current.transaction_id = txn
                 current.state = "completed"
                 current.applied_at = timezone.now()
-                audit(org, current.payer, "subscription.assigned", current.pk, {"source": "saspay", "plan": current.plan.name, "billing": current.billing, "ends_on": end.isoformat()})
+                audit(org, current.payer, "subscription.assigned", current.pk, {"source": "saspay", "plan": current.plan.name, "billing": current.billing, "ends_on": end.isoformat(), "converted_credit_xof": credit, "converted_days": extra})
         current.save(update_fields=["state", "checked_at", "transaction_id", "applied_at"])
         return current
 
