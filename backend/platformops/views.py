@@ -72,7 +72,10 @@ def plan_data(p):
 
 def subscription_data(s):
     today = timezone.localdate()
-    return {"plan_id": s.plan_id, "plan_name": s.plan.name, "billing": s.billing or None, "starts_on": s.starts_on, "ends_on": s.ends_on,
+    from math import ceil
+    from payments.coverage import remaining_value
+    credit = ceil(remaining_value(s.paid_periods, today)) if s.paid_periods is not None and s.starts_on <= today <= s.ends_on else None
+    return {"remaining_paid_xof": credit, "plan_id": s.plan_id, "plan_name": s.plan.name, "billing": s.billing or None, "starts_on": s.starts_on, "ends_on": s.ends_on,
         "status": "scheduled" if s.starts_on > today else "expired" if s.ends_on < today else "active", "plan": plan_data(s.plan)}
 
 def org_data(org):
