@@ -34,7 +34,8 @@ def coverage(sub, plan_id, billing, amount, today):
         return sub.starts_on, end, old + [period(base, end, amount)], 0, 0
     base_end = today + relativedelta(months=months) - timedelta(days=1)
     duration = (base_end - today).days + 1
-    credit = ceil(remaining_value(old, today))
-    extra = ceil(Fraction(credit * duration, amount))
+    value = remaining_value(old, today)
+    credit = ceil(value)
+    extra = ceil(value * duration / amount)
     end = base_end + timedelta(days=extra)
     return today, end, [period(today, end, amount + credit)], credit, extra
