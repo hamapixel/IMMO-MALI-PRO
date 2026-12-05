@@ -176,3 +176,27 @@ def test_switch_offer_reconciles_previous_checkout_without_double_charge(setup, 
         assert len(posts) == 1
         assert Subscription.objects.filter(organization=org,plan=pro).exists() == (remote_status == "PAID")
     assert not Entry.objects.exists()
+
+    if remote_status == "PAID":
+        original = Subscription.objects.get(organization=org)
+        assert original.paid_periods[0]["amount"] == 125000
+        # Price increases must not retroactively increase the customer's credit.
+        pro.monthly_xof = 15000
+        pro.annual_xof = 150000
+        pro.save(update_fields=["monthly_xof", "annual_xof"])
+        next_payment = c.post(url,{"plan_id":premium.pk,"billing":"monthly","request_key":str(uuid.uuid4())},format="json")
+        assert next_payment.status_code == 200,next_payment.content
+        assert next_payment.json()["amount_xof"] == 25000
+        remote[posts[-1]].update(status="PAID",transaction=str(uuid.uuid4()),transaction_status="SUCCESS",paid_at=timezone.now().isoformat())
+        refreshed = c.post(ROOT+f"live/{next_payment.json()['id']}/refresh/",{},format="json")
+        assert refreshed.status_code == 200,refreshed.content
+        assert refreshed.json()["accounting_applied"]
+        subscription = Subscription.objects.get(organization=org)
+        assert subscription.plan_id == premium.pk and subscription.billing == "monthly"
+        assert subscription.paid_periods[0]["amount"] == 150000
+        from dateutil.relativedelta import relativedelta
+        today = timezone.localdate()
+        days = (today + relativedelta(months=1) - today).days
+        assert subscription.ends_on == today + timedelta(days=days*6-1)
+        assert c.get(f"/api/v1/platform/my/{org.pk}/plan/").json()["subscription"]["remaining_paid_xof"] == 150000
+        assert not Entry.objects.exists()
