@@ -84,6 +84,21 @@ def create(request, org_id, plan_id, billing, key):
     if type(plan_id) is not int or billing not in ("monthly", "annual"):
         raise ValidationError("Formule ou périodicité invalide.")
     key = request_key(key)
+    # When a customer chooses another offer, verify the previous checkout
+    # before rejecting the new choice. Never guess whether a payment expired.
+    # Provider I/O stays outside the organization lock.
+    previous_key = LiveSubscriptionCheckout.objects.filter(payer=request.user, request_key=key).exists()
+    if not previous_key:
+        pending = LiveSubscriptionCheckout.objects.select_related("plan", "payer").filter(
+            organization_id=org_id, organization__founder=request.user, organization__active=True,
+            payer=request.user, state="pending", provider_id__isnull=False,
+        ).first()
+        if pending and (pending.plan_id != plan_id or pending.billing != billing):
+            resolved = reconcile(pending)
+            if resolved.state == "completed":
+                raise ValidationError("Votre paiement précédent vient d’être confirmé. Actualisez votre abonnement avant de choisir une autre formule.")
+            if resolved.state != "cancelled":
+                raise ValidationError("Le paiement précédent est encore en cours ou doit être vérifié. Consultez votre historique avant de changer de formule.")
     with transaction.atomic():
         org = Organization.objects.select_for_update().filter(pk=org_id, founder=request.user, active=True).first()
         if not org:
