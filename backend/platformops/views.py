@@ -442,7 +442,7 @@ def assign_subscription(request,org_id):
             limit = getattr(p,key)
             if limit is not None and counts[key] > limit:
                 raise ValidationError({"detail":"La formule ne couvre pas les capacités métier déjà utilisées."})
-        s,created = Subscription.objects.update_or_create(organization=org,defaults={"plan":p,"billing":"","starts_on":starts,"ends_on":ends})
+        s,created = Subscription.objects.update_or_create(organization=org,defaults={"plan":p,"billing":"","paid_periods":[],"starts_on":starts,"ends_on":ends})
         log(request.user,"subscription.assigned",org.pk,{"plan":p.pk,"starts_on":str(starts),"ends_on":str(ends),"reason":reason})
         audit(org,request.user,"subscription.assigned",org.pk,{"plan":p.name,"starts_on":str(starts),"ends_on":str(ends)})
         from notifications.services import owner_notice
