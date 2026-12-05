@@ -133,3 +133,46 @@ def test_live_rejects_incompatible_plan_before_provider_call(setup, configured, 
     response = c.post(ROOT+f"subscriptions/{org.pk}/live/start/", {"plan_id":plan.pk,"billing":"monthly","request_key":str(uuid.uuid4())},format="json")
     assert response.status_code == 400
     assert not LiveSubscriptionCheckout.objects.exists()
+
+
+@pytest.mark.parametrize("remote_status", ["PENDING", "FAILED", "EXPIRED", "CANCELLED", "PAID"])
+def test_switch_offer_reconciles_previous_checkout_without_double_charge(setup, configured, monkeypatch, remote_status):
+    user, org, *_ = setup
+    user.email = "owner@example.com"
+    user.save(update_fields=["email"])
+    pro = Plan.objects.create(name="Switch Pro", monthly_xof=12500, annual_xof=125000, published=True)
+    premium = Plan.objects.create(name="Switch Premium", monthly_xof=25000, annual_xof=250000, published=True)
+    remote = {}
+    posts = []
+    def provider(path="", payload=None):
+        if payload is not None:
+            ident = str(uuid.uuid4())
+            item = {"id":ident,"merchant":configured,"currency":"XOF","amount":payload["amount"],"metadata":payload["metadata"],"status":"PENDING","checkout_url":"https://pay.saspay.me/checkout/example"}
+            remote[ident] = item
+            posts.append(ident)
+            return dict(item)
+        ident = path.split("/")[0]
+        item = remote[ident]
+        if path.endswith("/status/"):
+            return {"id":ident,"status":item["status"],"transaction_status":item.get("transaction_status"),"transaction_id":item.get("transaction")}
+        return dict(item)
+    monkeypatch.setattr(live,"provider",provider)
+    c = session(user)
+    url = ROOT + f"subscriptions/{org.pk}/live/start/"
+    first = c.post(url,{"plan_id":pro.pk,"billing":"annual","request_key":str(uuid.uuid4())},format="json")
+    assert first.status_code == 200,first.content
+    remote[posts[0]]["status"] = remote_status
+    if remote_status == "PAID":
+        remote[posts[0]].update(transaction=str(uuid.uuid4()),transaction_status="SUCCESS",paid_at=timezone.now().isoformat())
+    second = c.post(url,{"plan_id":premium.pk,"billing":"monthly","request_key":str(uuid.uuid4())},format="json")
+    if remote_status in ("FAILED","EXPIRED","CANCELLED"):
+        assert second.status_code == 200,second.content
+        assert second.json()["plan_id"] == premium.pk and second.json()["billing"] == "monthly"
+        assert len(posts) == 2
+        assert LiveSubscriptionCheckout.objects.get(pk=first.json()["id"]).state == "cancelled"
+        assert not Subscription.objects.filter(organization=org).exists()
+    else:
+        assert second.status_code == 400,second.content
+        assert len(posts) == 1
+        assert Subscription.objects.filter(organization=org,plan=pro).exists() == (remote_status == "PAID")
+    assert not Entry.objects.exists()
