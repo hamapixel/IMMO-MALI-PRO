@@ -111,6 +111,8 @@ CELERY_BEAT_SCHEDULE = {"rent-monthly-catchup": {"task": "rentals.tasks.generate
 # P18B: SasPay sandbox only, disabled by default.
 SASPAY_SANDBOX_ENABLED = os.getenv("SASPAY_SANDBOX_ENABLED","0") == "1" and DEBUG
 SASPAY_API_KEY = os.getenv("SASPAY_API_KEY","")
+# Hosted sandbox uses a shared checkout domain: only enable after provider confirms test instruments.
+SASPAY_SANDBOX_CHECKOUT_CONFIRMED = os.getenv("SASPAY_SANDBOX_CHECKOUT_CONFIRMED","0") == "1"
 
 # P18E: hourly catch-up, deduplicated reminder stages in Bamako time.
 CELERY_BEAT_SCHEDULE["notification-reminders"] = {"task":"notifications.tasks.send_reminders","schedule":3600.0}

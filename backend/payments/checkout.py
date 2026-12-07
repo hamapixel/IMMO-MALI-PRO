@@ -21,6 +21,8 @@ def start(request,intent_id):
         if existing: return existing
         if intent.state!="draft" or intent.expires_at<=timezone.now():
             raise ValidationError("Intention expirée ou annulée.")
+        if not intent.payer.email:
+            raise ValidationError("Renseignez une adresse e-mail avant de préparer le paiement.")
         checkout=SandboxCheckout.objects.create(intent=intent)
     # Never retry an ambiguous create automatically: the provider may have accepted it.
     try:
@@ -36,6 +38,8 @@ def start(request,intent_id):
     return checkout
 
 def reconcile(checkout):
+    if checkout.state in ("completed","cancelled","failed"):
+        return checkout
     if not checkout.token:
         raise ValidationError("Aucune référence prestataire disponible.")
     status=saspay.confirm_invoice(checkout.token,checkout.intent)

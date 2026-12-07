@@ -33,7 +33,7 @@ def detail(request,intent_id):
 from . import checkout
 
 def checkout_data(item):
-    return {"intent_id":str(item.intent_id),"state":item.state,"checkout_url":item.checkout_url if item.state=="pending" else None,"sandbox":True,"accounting_applied":False}
+    return {"intent_id":str(item.intent_id),"organization_id":str(item.intent.organization_id),"amount_xof":item.intent.amount_xof,"state":item.state,"checkout_url":item.checkout_url if item.state=="pending" else None,"sandbox":True,"accounting_applied":False}
 
 @never_cache
 @api_view(["POST"])

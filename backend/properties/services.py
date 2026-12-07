@@ -1,5 +1,5 @@
 from rest_framework.exceptions import ValidationError
-from platformops.entitlements import plan_for
+from platformops.entitlements import require_capacity_plan
 from .models import Branch, Property, Unit
 
 def usage(org):
@@ -8,7 +8,7 @@ def usage(org):
 
 def ensure_capacity(org,key):
     # Caller holds the same organization lock used by plan assignment.
-    plan=plan_for(org)
+    plan=require_capacity_plan(org)
     limit=getattr(plan,key) if plan else None
     if limit is not None and usage(org)[key]>=limit:
         raise ValidationError({"detail":"Capacité de votre abonnement atteinte."})

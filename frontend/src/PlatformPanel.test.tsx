@@ -62,3 +62,17 @@ describe('P16 administrative subscription',()=>{
   await waitFor(()=>expect(platformMutate).toHaveBeenCalledWith('organizations/org1/subscription/',{plan_id:1,starts_on:'2026-12-01',ends_on:'2027-01-01',reason:'Test administratif'}));
  });
 });
+
+
+it('edits monthly and annual prices separately from existing conditions',async()=>{
+ const premium={id:1,name:'Premium',pricing_kind:'paid',monthly_xof:25000,annual_xof:250000,published:true,active:true,trial_days:14,modules:['property']};
+ vi.mocked(platformGet).mockImplementation(async path=>path==='plans/catalog/'?{modules:{property:'Patrimoine immobilier'}}:{items:[premium],count:1,page:1,pages:1});
+ vi.mocked(platformMutate).mockResolvedValue({});
+ render(<PlatformPanel tab="plans" onPasswordChanged={()=>{}}/>);
+ fireEvent.click(await screen.findByRole('button',{name:'Modifier les tarifs'}));
+ fireEvent.change(screen.getByLabelText('Prix mensuel (FCFA)'),{target:{value:'30000'}});
+ fireEvent.change(screen.getByLabelText('Prix annuel (FCFA)'),{target:{value:'300000'}});
+ expect(screen.queryByLabelText('Nom')).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'Enregistrer les tarifs'}));
+ await waitFor(()=>expect(platformMutate).toHaveBeenCalledWith('plans/1/',{monthly_xof:30000,annual_xof:300000},'PATCH'));
+});

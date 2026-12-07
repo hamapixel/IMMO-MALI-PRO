@@ -30,6 +30,9 @@ def prepare_locked(org, payer, purpose, target, amount, key):
         raise ValidationError("Aucun montant à régler.")
     scope=PaymentIntent.objects.filter(organization=org,purpose=purpose,target=target,state="draft")
     scope.filter(expires_at__lte=now,sandbox_checkout__isnull=True).update(state="expired")
+    # A terminal sandbox checkout closes the payable quote, but its result stays
+    # attached for history. Release the unique draft slot for a new test.
+    scope.filter(sandbox_checkout__state__in=("completed","cancelled","failed")).update(state="expired")
     if scope.exists():
         raise ValidationError("Une intention est déjà préparée pour cette échéance.")
     try:

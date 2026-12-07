@@ -1,13 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import Workspace from './Workspace';
+import {paymentPost} from './subscriptionApi';
+vi.mock('./subscriptionApi',async original=>({...await original<typeof import('./subscriptionApi')>(),paymentPost:vi.fn()}));
 import { getOrganizations,getOrg,mutateOrg } from './organizations';
 import {propertyGet} from './propertyApi';
 import {saleGet} from './saleApi';
 vi.mock('./propertyApi',async(original)=>({...await original<typeof import('./propertyApi')>(),propertyGet:vi.fn()}));
 vi.mock('./saleApi',async(original)=>({...await original<typeof import('./saleApi')>(),saleGet:vi.fn()}));
 vi.mock('./organizations',()=>({getOrganizations:vi.fn(),getOrg:vi.fn(),mutateOrg:vi.fn()}));
-afterEach(()=>{cleanup();vi.resetAllMocks();});
+afterEach(()=>{cleanup();sessionStorage.clear();history.replaceState(null,'','/');vi.resetAllMocks();});
 const user={id:1,name:'BARIKA IMMO',account_type:'agency' as const,mfa_enabled:true};
 const org={id:'abc',name:'BARIKA IMMO',kind:'agency' as const,is_owner:true,permissions:['role.manage','property.view']};
 function renderSpace(){return render(<Workspace user={user} onLogout={vi.fn()} onReauthenticate={vi.fn()} busy={false} error=""/>);}
@@ -34,7 +36,7 @@ describe('workspace P03',()=>{
   const reauth=vi.fn();
   render(<Workspace user={{...user,account_type:'client'}} initialNavigation={{orgId:'',tab:'join'}} onLogout={vi.fn()} onReauthenticate={reauth} busy={false} error=""/>);
   // Enter the professional workspace directly for invitation tests.
-  const field=await screen.findByLabelText('Code d’invitation');
+  const field=await screen.findByLabelText('Lien ou code d’invitation');
   const token='a'.repeat(43);fireEvent.change(field,{target:{value:token}});
   fireEvent.click(screen.getByRole('button',{name:'Accepter l’invitation'}));
   await waitFor(()=>expect(reauth).toHaveBeenCalledOnce());
@@ -116,4 +118,42 @@ it('translates audit actions and preserves searchable technical references',asyn
  fireEvent.change(screen.getByLabelText('Rechercher une opération'),{target:{value:'subscription.assigned'}});
  expect(screen.getByText('Abonnement attribué')).toBeTruthy();
  expect(screen.queryByText('Rapport exporté')).toBeNull();
+});
+
+
+it('shows the payment return alone and only loads the workspace after an explicit choice',async()=>{
+ const id='12345678-1234-1234-1234-123456789abc';
+ history.replaceState(null,'','/?sandbox_return='+id);
+ vi.mocked(getOrganizations).mockResolvedValue([org]);
+ vi.mocked(getOrg).mockResolvedValue({roles:[],catalog:{}});
+ vi.mocked(paymentPost).mockResolvedValue({intent_id:id,organization_id:org.id,amount_xof:5000,state:'completed',sandbox:true,accounting_applied:false,checkout_url:null});
+ renderSpace();
+ expect(screen.queryByRole('navigation',{name:'Navigation principale'})).toBeNull();
+ await screen.findByText('Paiement de test confirmé');
+ expect(screen.queryByRole('navigation',{name:'Navigation principale'})).toBeNull();
+ expect(getOrganizations).not.toHaveBeenCalled();
+ expect(paymentPost).toHaveBeenCalledWith('intents/'+id+'/sandbox/refresh/',{});
+ fireEvent.click(screen.getByRole('button',{name:'Accéder à mon logiciel'}));
+ await screen.findByRole('navigation',{name:'Navigation principale'});
+ expect(getOrganizations).toHaveBeenCalled();
+ expect(screen.queryByText('Paiement de test confirmé')).toBeNull();
+ expect(location.search).toBe('');
+});
+
+
+it('opens a private invitation link directly and clears it only after acceptance',async()=>{
+ const token='a'.repeat(43);
+ history.replaceState(null,'','/#invite='+token);
+ try{
+  vi.mocked(getOrganizations).mockResolvedValue([]);
+  vi.mocked(mutateOrg).mockResolvedValue({state:'reauthenticate'});
+  const reauth=vi.fn();
+  render(<Workspace user={{...user,account_type:'client'}} onLogout={vi.fn()} onReauthenticate={reauth} busy={false} error=""/>);
+  const field=await screen.findByLabelText('Lien ou code d’invitation');
+  expect(field).toHaveProperty('value',token);
+  fireEvent.click(screen.getByRole('button',{name:'Accepter l’invitation'}));
+  await waitFor(()=>expect(reauth).toHaveBeenCalledOnce());
+  expect(mutateOrg).toHaveBeenCalledWith('invitations/accept/',{token});
+  expect(location.hash).toBe('');
+ }finally{history.replaceState(null,'','/');}
 });
