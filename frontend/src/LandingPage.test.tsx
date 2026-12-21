@@ -14,6 +14,13 @@ describe('P19F commercial entry',()=>{
   expect(screen.getByRole('link',{name:'Créer un compte propriétaire'}).getAttribute('href')).toBe('/?inscription=owner');
   expect(screen.getByRole('link',{name:'Créer un compte client'}).getAttribute('href')).toBe('/?inscription=client');
   expect(screen.getByRole('link',{name:'Découvrir les tarifs'}).getAttribute('href')).toBe('/tarifs');
+  expect(await screen.findByRole('heading',{name:'L’immobilier mérite une belle vitrine.'})).toBeTruthy();
+  expect(screen.getByRole('heading',{name:'Votre inscription en 3 étapes.'})).toBeTruthy();
+  expect(screen.getByRole('heading',{name:/Locataire, bailleur ou propriétaire/})).toBeTruthy();
+  expect(screen.getByRole('heading',{name:'Tout comprendre, simplement.'})).toBeTruthy();
+  expect(screen.getByRole('link',{name:'Créer mon espace propriétaire'}).getAttribute('href')).toBe('/?inscription=owner');
+  expect(screen.getByRole('link',{name:'Créer mon compte client'}).getAttribute('href')).toBe('/?inscription=client');
+  expect(screen.getAllByText(/Photographies d’inspiration uniquement/)).toHaveLength(1);
   expect(screen.getByRole('link',{name:'Mon espace'}).getAttribute('href')).toBe('/');
  });
  it('uses existing theme controls on the commercial route',async()=>{
