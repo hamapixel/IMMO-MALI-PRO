@@ -8,6 +8,7 @@ const links=[
  {href:'/accueil#fonctionnalites',label:'Fonctionnalités',icon:LayoutGrid},
  {href:'/tarifs',label:'Tarifs',icon:Tag},
  {href:'/annonces',label:'Annonces',icon:Building2},
+ {href:'/accueil#faq',label:'FAQ',icon:UserRound},
 ];
 export default function PublicHeader({active}:{active:'home'|'pricing'|'market'}){
  const [open,setOpen]=useState(false);
