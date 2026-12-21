@@ -1,0 +1,63 @@
+/* Decorative presentation sections for the public landing. No styles leak into private workspaces. */
+.commercial-page .inspiration-section{padding-top:12px}
+.commercial-page .inspiration-heading,.commercial-page .faq-heading{display:flex;align-items:end;justify-content:space-between;gap:24px;margin-bottom:22px}
+.commercial-page .inspiration-heading>div,.commercial-page .faq-heading>div{max-width:740px}
+.commercial-page .inspiration-heading h2,.commercial-page .faq-heading h2{font-size:clamp(27px,3.5vw,42px);line-height:1.13;letter-spacing:-.035em;margin:12px 0}
+.commercial-page .inspiration-heading p,.commercial-page .faq-heading p{color:var(--c-muted);line-height:1.65;margin:0}
+.commercial-page .inspiration-explore{display:inline-flex;align-items:center;gap:9px;white-space:nowrap;color:var(--c-accent);font-size:14px;font-weight:750;min-height:46px}
+.commercial-page .inspiration-explore svg{flex:none}
+.commercial-page .inspiration-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.commercial-page .inspiration-card{min-width:0;overflow:hidden;background:var(--c-surface);border:1px solid var(--c-line);border-radius:22px;box-shadow:0 10px 30px #103d350c;transition:transform .2s,box-shadow .2s}
+.commercial-page .inspiration-photo{position:relative;overflow:hidden;aspect-ratio:1.35;background:linear-gradient(120deg,#e6eee5,#aabfb4)}
+.commercial-page .inspiration-photo img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .45s}
+.commercial-page .inspiration-index{position:absolute;top:15px;left:15px;background:#0c3428db;color:#fff;font-size:12px;font-weight:750;padding:8px 12px;border-radius:999px}
+.commercial-page .inspiration-card-body{display:flex;flex-direction:column;align-items:flex-start;gap:9px;padding:22px}
+.commercial-page .inspiration-kind{background:var(--c-bg);border:1px solid var(--c-line);border-radius:999px;color:var(--c-accent);padding:5px 10px;font-size:11px;font-weight:800;letter-spacing:.03em}
+.commercial-page .inspiration-card-body h3{font-size:20px;line-height:1.25;margin:0;letter-spacing:-.02em}
+.commercial-page .inspiration-card-body p{color:var(--c-muted);font-size:14px;line-height:1.6;margin:0;flex:1}
+.commercial-page .inspiration-card-body small{display:block;margin-top:7px;font-size:11px;line-height:1.55;color:var(--c-muted)}
+.commercial-page .inspiration-card-body small a{text-decoration:underline;text-underline-offset:3px}
+.commercial-page .inspiration-disclaimer{margin:12px 0 0;color:var(--c-muted);font-size:12px;line-height:1.6}
+.commercial-page .onboarding-section{margin-top:12px}
+.commercial-page .onboarding-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:24px}
+.commercial-page .onboarding-step{position:relative;min-width:0;background:var(--c-surface);border:1px solid var(--c-line);border-radius:20px;padding:24px;box-shadow:0 6px 25px #103d3509}
+.commercial-page .onboarding-step-top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.commercial-page .onboarding-number{color:var(--c-accent);font-size:35px;line-height:1.1;font-weight:850;letter-spacing:-.06em}
+.commercial-page .onboarding-step-top svg{color:var(--c-accent);background:var(--c-bg);border:1px solid var(--c-line);border-radius:12px;width:48px;height:48px;padding:12px}
+.commercial-page .onboarding-step h3{font-size:18px;margin:23px 0 10px;line-height:1.3}
+.commercial-page .onboarding-step p{color:var(--c-muted);font-size:14px;line-height:1.65;margin:0}
+.commercial-page .onboarding-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+.commercial-page .access-section{padding-top:34px}
+.commercial-page .access-section>h2{max-width:900px}
+.commercial-page .access-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:22px}
+.commercial-page .access-card{display:flex;flex-direction:column;min-width:0;background:var(--c-surface);border:1px solid var(--c-line);border-radius:20px;padding:24px;box-shadow:0 6px 25px #103d3509}
+.commercial-page .access-icon{display:grid;place-items:center;width:49px;height:49px;background:var(--c-bg);border:1px solid var(--c-line);color:var(--c-accent);border-radius:13px}
+.commercial-page .access-card h3{font-size:19px;line-height:1.32;margin:19px 0 12px}
+.commercial-page .access-card ol{margin:0;padding-left:23px;display:grid;gap:12px;color:var(--c-muted);font-size:14px;line-height:1.6;flex:1}
+.commercial-page .access-card li{padding-left:3px}
+.commercial-page .access-card li::marker{font-weight:800;color:var(--c-accent)}
+.commercial-page .access-card strong{color:var(--c-ink)}
+.commercial-page .access-card>a{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:22px;padding:13px 15px;border:1px solid var(--c-line);border-radius:12px;background:var(--c-bg);color:var(--c-accent);font-weight:750;font-size:13px;line-height:1.45}
+.commercial-page .access-card>a:hover{border-color:var(--c-accent)}
+.commercial-page .access-card>a svg{flex:none}
+.commercial-page .access-note{display:flex;align-items:center;gap:12px;padding:16px 18px;margin-top:16px;border-radius:14px;background:var(--c-surface);border:1px solid var(--c-line)}
+.commercial-page .access-note svg{flex:none;color:var(--c-accent)}
+.commercial-page .access-note p{margin:0;color:var(--c-muted);font-size:13px;line-height:1.6}
+.commercial-page .commercial-faq{padding-top:44px;padding-bottom:52px}
+.commercial-page .faq-list{display:grid;gap:10px}
+.commercial-page .faq-item{background:var(--c-surface);border:1px solid var(--c-line);border-radius:16px;overflow:hidden;transition:border-color .2s}
+.commercial-page .faq-item[open]{border-color:var(--c-accent)}
+.commercial-page .faq-item summary{display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:64px;padding:16px 21px;cursor:pointer;font-size:15px;line-height:1.5;font-weight:730;list-style:none}
+.commercial-page .faq-item summary::-webkit-details-marker{display:none}
+.commercial-page .faq-item summary svg{flex:none;color:var(--c-accent);transition:transform .2s}
+.commercial-page .faq-item[open] summary svg{transform:rotate(180deg)}
+.commercial-page .faq-item>p{margin:0;padding:0 21px 21px;color:var(--c-muted);font-size:14px;line-height:1.75;max-width:1000px}
+.commercial-page .faq-bottom{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px;margin-top:19px}
+.commercial-page .faq-bottom>div{display:flex;align-items:center;gap:8px;color:var(--c-muted);font-size:13px;font-weight:650}
+.commercial-page .faq-bottom svg{color:var(--c-accent);flex:none}
+.commercial-page .faq-bottom>a{display:inline-flex;align-items:center;gap:8px;color:var(--c-accent);font-size:14px;font-weight:800}
+@media(hover:hover) and (pointer:fine){.commercial-page .inspiration-card:hover{transform:translateY(-4px);box-shadow:0 17px 38px #103d3517}.commercial-page .inspiration-card:hover img{transform:scale(1.045)}}
+@media(max-width:1050px){.commercial-page .inspiration-grid,.commercial-page .access-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.commercial-page .inspiration-card:last-child,.commercial-page .access-card:last-child{grid-column:1/-1}.commercial-page .inspiration-card:last-child{display:grid;grid-template-columns:1fr 1fr}.commercial-page .inspiration-card:last-child .inspiration-photo{aspect-ratio:auto;min-height:220px}}
+@media(max-width:750px){.commercial-page .inspiration-heading,.commercial-page .faq-heading{align-items:flex-start;flex-direction:column;gap:12px}.commercial-page .onboarding-grid{grid-template-columns:minmax(0,1fr)}.commercial-page .onboarding-step{padding:20px}.commercial-page .onboarding-step h3{margin-top:13px}.commercial-page .commercial-faq{padding-top:25px;padding-bottom:35px}}
+@media(max-width:600px){.commercial-page .inspiration-grid,.commercial-page .access-grid{grid-template-columns:minmax(0,1fr);gap:13px}.commercial-page .inspiration-card:last-child,.commercial-page .access-card:last-child{grid-column:auto}.commercial-page .inspiration-card:last-child{display:block}.commercial-page .inspiration-card:last-child .inspiration-photo{aspect-ratio:1.35;min-height:0}.commercial-page .inspiration-card-body{padding:17px}.commercial-page .inspiration-photo{aspect-ratio:1.6}.commercial-page .access-card{padding:18px}.commercial-page .onboarding-actions{display:grid;grid-template-columns:minmax(0,1fr)}.commercial-page .faq-item summary{font-size:14px;padding:15px;min-height:60px}.commercial-page .faq-item>p{padding:0 15px 18px}.commercial-page .faq-bottom{align-items:flex-start;flex-direction:column}}
+@media(prefers-reduced-motion:reduce){.commercial-page .inspiration-card,.commercial-page .inspiration-photo img,.commercial-page .faq-item,.commercial-page .faq-item summary svg{transition:none!important}}
