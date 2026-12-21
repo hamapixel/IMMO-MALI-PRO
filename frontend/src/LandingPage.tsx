@@ -1,5 +1,6 @@
 import {ArrowRight, Building2, House, Wallet, FileText, MapPin, ShieldCheck, Users, ChartNoAxesCombined, Smartphone, Check, Globe} from 'lucide-react';
 import PublicHeader from './PublicHeader';
+import {HouseGallery,RegistrationGuide,AccessGuide} from './LandingExtras';
 import './landing.css';
 
 const features=[
@@ -29,6 +30,7 @@ export default function LandingPage(){
      <div className="commercial-preview-bottom"><ShieldCheck size={22}/><span><strong>Un espace sécurisé</strong><small>Vos accès et vos données restent séparés.</small></span></div>
     </div>
    </section>
+   <HouseGallery/>
    <section id="fonctionnalites" className="commercial-section"><span className="commercial-eyebrow">VOTRE QUOTIDIEN, SIMPLIFIÉ</span><h2>Tout ce dont vous avez besoin.</h2><p>Des outils organisés autour de votre métier, sans multiplier les logiciels.</p>
     <div className="commercial-features">{features.map(({icon:Icon,title,description})=><article key={title}><span className="commercial-feature-icon"><Icon size={24}/></span><h3>{title}</h3><p>{description}</p></article>)}</div>
    </section>
@@ -37,9 +39,11 @@ export default function LandingPage(){
     <article><House size={29}/><h3>Propriétaire indépendant</h3><p>Suivez votre patrimoine et vos revenus sans structure complexe.</p><a href="/?inscription=owner">Créer un compte propriétaire <ArrowRight size={16}/></a></article>
     <article><Users size={29}/><h3>Client</h3><p>Accédez aux informations que votre professionnel partage avec vous.</p><a href="/?inscription=client">Créer un compte client <ArrowRight size={16}/></a></article>
    </div></section>
+   <RegistrationGuide/>
+   <AccessGuide/>
    <section className="commercial-band"><div><Smartphone size={30}/><h2>Votre bureau vous accompagne.</h2><p>Installez l’application sur un appareil compatible et retrouvez votre espace en ligne. Les opérations métier nécessitent une connexion au serveur.</p></div><div><ShieldCheck size={30}/><h2>Des accès maîtrisés.</h2><p>Double authentification pour les comptes professionnels, droits par rôle et séparation des organisations.</p></div></section>
    <section className="commercial-cta"><div><h2>Prêt à organiser votre activité ?</h2><p>Consultez les formules publiées et choisissez celle qui correspond à vos besoins.</p></div><a className="commercial-button commercial-button-primary" href="/tarifs">Voir les offres <ArrowRight size={18}/></a></section>
   </main>
-  <footer className="commercial-footer"><a className="commercial-brand" href="/accueil"><img src="/logo.svg" alt="" width="36" height="36"/><span><strong>IMMO MALI</strong><small>Une solution BTDIGIT</small></span></a><nav aria-label="Liens de pied de page"><a href="/tarifs">Tarifs</a><a href="/annonces">Annonces</a><a href="/">Connexion</a></nav></footer>
+  <footer className="commercial-footer"><a className="commercial-brand" href="/accueil"><img src="/logo.svg" alt="" width="36" height="36"/><span><strong>IMMO MALI</strong><small>Une solution BTDIGIT</small></span></a><nav aria-label="Liens de pied de page"><a href="/tarifs">Tarifs</a><a href="/annonces">Annonces</a><a href="/accueil#faq">FAQ</a><a href="/">Connexion</a></nav></footer>
  </div>;
 }
